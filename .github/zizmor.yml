@@ -1,0 +1,5 @@
+rules:
+  unpinned-uses:
+    ignore:
+      # Terraform manages this workflow and its action ref.
+      - relyance-sci.yml
