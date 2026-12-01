@@ -7,7 +7,14 @@
     "idkit-example-dev": {
       "production_branch": "main",
       "root_directory": ".",
-      "path_includes": ["*"],
+      "path_includes": [
+        "js/**",
+        "patches/**",
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "cf-worker-config.json"
+      ],
       "build_command": "corepack pnpm install --frozen-lockfile && corepack pnpm build && corepack pnpm -C js/examples/nextjs install --frozen-lockfile && corepack pnpm -C js/examples/nextjs build:cloudflare",
       "deploy_command": "corepack pnpm -C js/examples/nextjs deploy:cloudflare",
       "preview": {
