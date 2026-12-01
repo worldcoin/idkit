@@ -43,6 +43,10 @@ jobs:
           PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          if [ -n "$INPUT_COMMIT_SHA" ] && [[ ! "$INPUT_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit_sha must be a full 40-character commit SHA or empty."
+            exit 1
+          fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             # Dev release triggered manually
             REF="$INPUT_COMMIT_SHA"
