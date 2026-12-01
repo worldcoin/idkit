@@ -9,7 +9,7 @@ updates:
       - Takaros999
       - kartike
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
@@ -25,7 +25,7 @@ updates:
       - Takaros999
       - kartike
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
@@ -37,7 +37,7 @@ updates:
       - Takaros999
       - kartike
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
@@ -49,7 +49,7 @@ updates:
       - Takaros999
       - kartike
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 14
     groups:
