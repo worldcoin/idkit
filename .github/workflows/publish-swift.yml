@@ -13,7 +13,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   prepare:
@@ -43,38 +43,49 @@ jobs:
           PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          if [ -n "$INPUT_COMMIT_SHA" ] && [[ ! "$INPUT_COMMIT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::commit_sha must be a full 40-character commit SHA or empty."
+            exit 1
+          fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             # Dev release triggered manually
             REF="$INPUT_COMMIT_SHA"
             if [ -z "$REF" ]; then
               REF="$GITHUB_SHA_VAL"
             fi
-            echo "ref=$REF" >> $GITHUB_OUTPUT
-            echo "is_prerelease=true" >> $GITHUB_OUTPUT
-            echo "should_publish=true" >> $GITHUB_OUTPUT
-            echo "release_type=dev" >> $GITHUB_OUTPUT
+            {
+              echo "ref=$REF"
+              echo "is_prerelease=true"
+              echo "should_publish=true"
+              echo "release_type=dev"
+            } >> "$GITHUB_OUTPUT"
             echo "📦 Dev release from commit: $REF"
           elif [ "$PR_MERGED" = "true" ] && \
                echo "$PR_LABELS" | grep -q '"release"' && \
                echo "$PR_BODY" | grep -q "<!-- release_target:swift -->"; then
             # Production release from PR merge
-            echo "ref=$GITHUB_SHA_VAL" >> $GITHUB_OUTPUT
-            echo "is_prerelease=false" >> $GITHUB_OUTPUT
-            echo "should_publish=true" >> $GITHUB_OUTPUT
-            echo "release_type=production" >> $GITHUB_OUTPUT
+            {
+              echo "ref=$GITHUB_SHA_VAL"
+              echo "is_prerelease=false"
+              echo "should_publish=true"
+              echo "release_type=production"
+            } >> "$GITHUB_OUTPUT"
             echo "📦 Production release from PR merge"
           else
-            echo "ref=" >> $GITHUB_OUTPUT
-            echo "is_prerelease=" >> $GITHUB_OUTPUT
-            echo "should_publish=false" >> $GITHUB_OUTPUT
-            echo "release_type=" >> $GITHUB_OUTPUT
+            {
+              echo "ref="
+              echo "is_prerelease="
+              echo "should_publish=false"
+              echo "release_type="
+            } >> "$GITHUB_OUTPUT"
             echo "Skipping: not a matching swift release event"
           fi
 
       - name: Checkout code
         if: steps.config.outputs.should_publish == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 https://github.com/actions/checkout/releases/tag/v4.4.0
         with:
+          persist-credentials: false
           ref: ${{ steps.config.outputs.ref }}
           fetch-depth: 0
 
@@ -92,6 +103,9 @@ jobs:
       - name: Get version
         if: steps.config.outputs.should_publish == 'true'
         id: version
+        env:
+          RELEASE_IS_PRERELEASE: ${{ steps.config.outputs.is_prerelease }}
+          RELEASE_REF: ${{ steps.config.outputs.ref }}
         run: |
           BASE_VERSION=$(sed -n 's/.*public static let version = "\([^"]*\)".*/\1/p' swift/Sources/IDKit/IDKit.swift | head -n1)
           if [ -z "$BASE_VERSION" ]; then
@@ -99,28 +113,29 @@ jobs:
             exit 1
           fi
 
-          if [ "${{ steps.config.outputs.is_prerelease }}" = "true" ]; then
+          if [ "${RELEASE_IS_PRERELEASE}" = "true" ]; then
             # Dev release: append -dev.SHORT_SHA
-            SHORT_SHA=$(echo "${{ steps.config.outputs.ref }}" | cut -c1-7)
+            SHORT_SHA=$(echo "${RELEASE_REF}" | cut -c1-7)
             VERSION="${BASE_VERSION}-dev.${SHORT_SHA}"
           else
             # Production release: use base version as-is
             VERSION="$BASE_VERSION"
           fi
 
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Version: $VERSION"
 
       - name: Check latest published version
         if: steps.config.outputs.should_publish == 'true' && steps.config.outputs.is_prerelease == 'false'
         env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
           GH_TOKEN: ${{ secrets.IDKIT_BOT_TOKEN }}
         run: |
           LATEST_RELEASE=$(gh release list -L 1 --exclude-pre-releases --repo worldcoin/idkit-swift --json tagName -q '.[0].tagName' 2>/dev/null || echo "0.0.0")
 
           # Remove 'v' prefix if present
           LATEST_RELEASE="${LATEST_RELEASE#v}"
-          NEW_VERSION="${{ steps.version.outputs.version }}"
+          NEW_VERSION="${RELEASE_VERSION}"
 
           echo "Latest release: $LATEST_RELEASE"
           echo "New version: $NEW_VERSION"
@@ -142,21 +157,22 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 https://github.com/actions/checkout/releases/tag/v4.4.0
         with:
+          persist-credentials: false
           ref: ${{ needs.prepare.outputs.ref }}
 
       - name: Read rust-toolchain
         id: rust-version
-        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> $GITHUB_OUTPUT
+        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
       - name: Setup Swift
-        uses: swift-actions/setup-swift@v2
+        uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0 https://github.com/swift-actions/setup-swift/releases/tag/v2.4.0
 
       - name: Build Swift artifacts
         run: scripts/package-swift.sh
@@ -172,7 +188,8 @@ jobs:
 
       - name: Create draft release in idkit-swift
         id: release
-        uses: softprops/action-gh-release@v2
+        # zizmor: ignore[superfluous-actions] -- Reuses drafts and replaces assets after failed releases.
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2 https://github.com/softprops/action-gh-release/releases/tag/v2.6.2
         with:
           repository: worldcoin/idkit-swift
           name: ${{ needs.prepare.outputs.version }}
@@ -187,8 +204,9 @@ jobs:
             Please review https://github.com/worldcoin/idkit/releases/tag/${{ needs.prepare.outputs.version }} for release notes.
 
       - name: Checkout idkit-swift repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 https://github.com/actions/checkout/releases/tag/v4.4.0
         with:
+          persist-credentials: false
           repository: worldcoin/idkit-swift
           token: ${{ secrets.IDKIT_BOT_TOKEN }}
           path: idkit-swift
@@ -222,6 +240,12 @@ jobs:
       - name: Commit and tag release
         working-directory: idkit-swift
         env:
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: ""
+          GIT_CONFIG_KEY_1: credential.helper
+          GIT_CONFIG_VALUE_1: "!gh auth git-credential"
+          GH_TOKEN: ${{ secrets.IDKIT_BOT_TOKEN }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           git config user.name "github-actions[bot]"
@@ -238,12 +262,12 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           IS_PRERELEASE: ${{ needs.prepare.outputs.is_prerelease }}
         run: |
-          LATEST_FLAG=""
+          LATEST_FLAG=()
           if [ "$IS_PRERELEASE" = "false" ]; then
-            LATEST_FLAG="--latest"
+            LATEST_FLAG=(--latest)
           fi
 
           gh release edit "$VERSION" \
             --repo worldcoin/idkit-swift \
             --draft=false \
-            $LATEST_FLAG
+            "${LATEST_FLAG[@]}"
