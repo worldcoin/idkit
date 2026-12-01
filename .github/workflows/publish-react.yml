@@ -31,7 +31,7 @@ jobs:
       should_publish: ${{ steps.config.outputs.should_publish }}
 
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 https://github.com/actions/checkout/releases/tag/v6.1.0
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -56,17 +56,21 @@ jobs:
             exit 1
           fi
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            echo "npm_tag=dev" >> $GITHUB_OUTPUT
-            echo "should_publish=true" >> $GITHUB_OUTPUT
-            echo "ref=$RELEASE_SHA" >> $GITHUB_OUTPUT
+            {
+              echo "npm_tag=dev"
+              echo "should_publish=true"
+              echo "ref=$RELEASE_SHA"
+            } >> "$GITHUB_OUTPUT"
           elif [ "$PR_MERGED" = "true" ] && \
                echo "$PR_LABELS" | grep -q '"release"' && \
                echo "$PR_BODY" | grep -q "<!-- release_target:react -->"; then
-            echo "npm_tag=latest" >> $GITHUB_OUTPUT
-            echo "should_publish=true" >> $GITHUB_OUTPUT
-            echo "ref=$GITHUB_SHA" >> $GITHUB_OUTPUT
+            {
+              echo "npm_tag=latest"
+              echo "should_publish=true"
+              echo "ref=$GITHUB_SHA"
+            } >> "$GITHUB_OUTPUT"
           else
-            echo "should_publish=false" >> $GITHUB_OUTPUT
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Select the release commit
@@ -78,6 +82,8 @@ jobs:
       - name: Generate versions
         if: steps.config.outputs.should_publish == 'true'
         id: version
+        env:
+          RELEASE_NPM_TAG: ${{ steps.config.outputs.npm_tag }}
         run: |
           BASE_VERSION=$(node -p "require('./js/packages/react/package.json').version")
           CORE_VERSION=$(node -p "require('./js/packages/core/package.json').version")
@@ -87,8 +93,8 @@ jobs:
             exit 1
           fi
 
-          if [ "${{ steps.config.outputs.npm_tag }}" = "dev" ]; then
-            BASE_VERSION=$(echo "$BASE_VERSION" | sed 's/-.*$//')
+          if [ "${RELEASE_NPM_TAG}" = "dev" ]; then
+            BASE_VERSION=${BASE_VERSION%%-*}
             SHORT_SHA=$(git rev-parse --short HEAD)
             VERSION="${BASE_VERSION}-dev.${SHORT_SHA}"
             echo "Dev version: $VERSION"
@@ -97,13 +103,17 @@ jobs:
             echo "Production version: $VERSION"
           fi
 
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "core_version=$CORE_VERSION" >> $GITHUB_OUTPUT
+          {
+            echo "version=$VERSION"
+            echo "core_version=$CORE_VERSION"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Validate version against npm
         if: steps.config.outputs.should_publish == 'true' && steps.config.outputs.npm_tag == 'latest'
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          NEW_VERSION="${{ steps.version.outputs.version }}"
+          NEW_VERSION="${RELEASE_VERSION}"
           LATEST_RELEASE=$(npm view @worldcoin/idkit version 2>/dev/null || echo "0.0.0")
 
           echo "Latest release on npm: $LATEST_RELEASE"
@@ -141,7 +151,7 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 https://github.com/actions/checkout/releases/tag/v6.1.0
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -160,17 +170,18 @@ jobs:
           git checkout --detach "$TARGET_SHA"
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0 https://github.com/actions/setup-node/releases/tag/v4.4.0
         with:
           node-version: "24.22.1"
           registry-url: "https://registry.npmjs.org"
 
       - name: Install pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0 https://github.com/pnpm/action-setup/releases/tag/v4.3.0
         with:
           version: 9.15.4
 
       - name: Update npm for OIDC trusted publishing
+        # zizmor: ignore[adhoc-packages] -- Exact npm version required for OIDC publishing.
         run: |
           # npm trusted publishing requires npm >= 11.5.1
           echo "Current npm version: $(npm --version)"
@@ -220,6 +231,7 @@ jobs:
         env:
           CORE_VERSION: ${{ needs.prepare.outputs.core_version }}
           NPM_TAG: ${{ needs.prepare.outputs.npm_tag }}
+        # zizmor: ignore[adhoc-packages] -- Tests the new tarball in an empty consumer project.
         run: |
           TARBALL=$(npm pack --pack-destination /tmp --json | jq -er 'first(.[]).filename')
           PACKAGE_JSON=$(tar -xOf "/tmp/$TARBALL" package/package.json)
