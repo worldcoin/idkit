@@ -1,0 +1,71 @@
+name: Dependency Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rust:
+    name: Rust advisories
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 https://github.com/actions/checkout/releases/tag/v6.1.0
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5 https://github.com/EmbarkStudios/cargo-deny-action/releases/tag/v2.1.5
+        with:
+          arguments: --locked --all-features
+          command: check advisories
+
+  javascript:
+    name: JavaScript advisories (${{ matrix.directory }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [".", js/examples/nextjs, tools/runtime]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 https://github.com/actions/checkout/releases/tag/v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0 https://github.com/actions/setup-node/releases/tag/v6.5.0
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0 https://github.com/pnpm/action-setup/releases/tag/v4.3.0
+      - name: Audit production and development dependencies
+        working-directory: ${{ matrix.directory }}
+        run: pnpm audit --audit-level=low
+
+  go:
+    name: Go advisories
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: go/idkit
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 https://github.com/actions/checkout/releases/tag/v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0 https://github.com/actions/setup-go/releases/tag/v6.5.0
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: go/idkit/go.sum
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - name: Scan all modules, including platform-specific dependencies
+        run: govulncheck -scan module

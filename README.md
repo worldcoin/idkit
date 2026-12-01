@@ -40,6 +40,27 @@ The tsup patch makes source-map cleanup optional when using the JavaScript
 For React Native, use the [headless hooks](./js/packages/react/README.md#react-native-and-headless-react)
 and provide host secure randomness when unavailable globally.
 
+## Dependency security
+
+The Dependency Security workflow scans pull requests, pushes to main, and daily
+for newly disclosed advisories. Checks include development dependencies and all
+three JavaScript lockfiles. Run the same checks locally:
+
+```bash
+cargo install cargo-deny --version 0.22.2 --locked
+cargo deny --locked --all-features check advisories
+pnpm audit:security
+go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+cd go/idkit
+govulncheck -scan module
+```
+
+The Go SDK requires Go 1.26 or newer; CI builds and scans with Go 1.27.4.
+The Go module scan also flags vulnerable dependencies outside reachable code
+and on other platforms. Use `govulncheck ./...` for reachability details.
+Rust checks include upstream maintenance advisories and have no ignored advisories.
+An unresolved upstream advisory fails the security workflow.
+
 ## Swift quick local run
 
 ```bash
