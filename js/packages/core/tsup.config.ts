@@ -1,9 +1,28 @@
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import { portableUrlPlugin, redirectCoreModule } from "./build-plugins.mjs";
 import { defineConfig } from "tsup";
 
 const cryptoDependencies = ["@noble/hashes", "@noble/ciphers", "@scure/base"];
 const urlDependencies = ["whatwg-url", "tr46", "punycode"];
+
+const resolveDependency = createRequire(resolve("package.json")).resolve;
+const whatwgManifest = resolveDependency("whatwg-url/package.json");
+const tr46Manifest = createRequire(whatwgManifest).resolve("tr46/package.json");
+const punycodeManifest = createRequire(tr46Manifest).resolve(
+  "punycode/package.json",
+);
+const urlLicenses = [
+  ["whatwg-url", whatwgManifest, "LICENSE.txt"],
+  ["tr46", tr46Manifest, "LICENSE.md"],
+  ["punycode", punycodeManifest, "LICENSE-MIT.txt"],
+]
+  .map(
+    ([name, manifest, license]) =>
+      `${name}\n${readFileSync(resolve(dirname(manifest), license), "utf8").trim()}`,
+  )
+  .join("\n\n");
 
 const urlCodec = portableUrlPlugin(resolve("src/lib/url-encoding.ts"));
 const runtime = redirectCoreModule(
@@ -106,6 +125,7 @@ export default defineConfig([
     platform: "browser",
     target: "es2020",
     noExternal: urlDependencies,
+    banner: { js: `/*!\n${urlLicenses}\n*/` },
     esbuildPlugins: [urlCodec],
     dts: false,
     splitting: false,
@@ -120,8 +140,8 @@ export default defineConfig([
     globalName: "IDKitBundle",
     platform: "browser",
     target: "es2020",
-    noExternal: [...cryptoDependencies, ...urlDependencies],
-    esbuildPlugins: [urlCodec],
+    noExternal: cryptoDependencies,
+    esbuildPlugins: [browserUrl],
     dts: false,
     splitting: false,
     sourcemap: false,

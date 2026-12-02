@@ -2,6 +2,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { candidatePackages, installConsumer } from "./package-consumer.mjs";
+import {
+  bridgeUrlCases,
+  opaqueRequestId,
+  serializedPollingPath,
+} from "./bridge-url-fixtures.mjs";
 
 const candidate = candidatePackages();
 const scratch = installConsumer(candidate);
@@ -55,26 +60,22 @@ const invite=await core.IDKit.requestWithInviteCode(config).preset(core.proofOfH
 assert.match(invite.connectorURI,/&c=[A-Z0-9]{6}&a=app_staging_test$/);
 assert.equal(typeof invite.expiresAt,'number');
 assert.equal(postCount,2);
+const requireFromCore = require('node:module').createRequire(require.resolve('@worldcoin/idkit-core'));
+assert.throws(() => requireFromCore.resolve('whatwg-url'), {code:'MODULE_NOT_FOUND'});
 const browserCore = await loadNullifier('@worldcoin/idkit-core/browser');
 assert.equal(browserCore.configureIDKitRuntime, core.configureIDKitRuntime);
 for (const sdk of [core, browserCore]) {
- for (const [bridge_url, app_id, origin] of [
-   ['HTTPS://bridge.example/', 'app_test', 'https://bridge.example'],
-   ['https://bridge.example./', 'app_test', 'https://bridge.example.'],
-   ['https://bücher.example', 'app_test', 'https://xn--bcher-kva.example'],
-   ['https://192.168.1.2', 'app_test', 'https://192.168.1.2'],
-   ['http://127.1:3000', 'app_staging_test', 'http://127.0.0.1:3000'],
- ]) {
+ for (const [bridge_url, app_id, origin] of ${JSON.stringify(bridgeUrlCases)}) {
    const endpoints = [];
    sdk.configureIDKitRuntime({fetch: async (url, init) => {
      endpoints.push(url);
      return new Response(JSON.stringify(init?.method === 'POST'
-       ? {request_id: 'id with spaces🌍'}
+       ? {request_id: ${JSON.stringify(opaqueRequestId)}}
        : {status: 'initialized'}));
    }});
    const custom = await sdk.IDKit.request({...config, app_id, bridge_url}).preset(sdk.proofOfHuman());
    assert.equal((await custom.pollOnce()).type, 'waiting_for_connection');
-   assert.deepEqual(endpoints, [origin + '/request', origin + '/response/id%20with%20spaces%F0%9F%8C%8D']);
+   assert.deepEqual(endpoints, [origin + '/request', origin + ${JSON.stringify(serializedPollingPath)}]);
  }
  for (const [bridge_url, error] of [
    ['http://bridge.example', /must use HTTPS/],

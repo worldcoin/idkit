@@ -43,10 +43,10 @@ entropy. The SDK fails if no secure provider is available. This configuration
 applies to client requests; generate RP signatures on your backend.
 
 Cryptographic primitives use `@noble/ciphers` and `@noble/hashes`. Encodings use
-`@scure/base` and a portable UTF-8 codec. The core entry uses its pinned WHATWG
-parser for consistent bridge URL handling on browsers, Node.js, and React
-Native. The browser-specific `@worldcoin/idkit-core/browser` entry used by the
-standalone widget uses the browser's native `URL`.
+`@scure/base` and a portable UTF-8 codec. Browser bundlers select the SDK's
+`browser` export condition. That build, the standalone widget, and the
+script-tag build use the browser's native `URL`. The Node.js, React Native,
+Expo, and portable entries share a bundled WHATWG parser.
 `@worldcoin/idkit-server` provides the signing helpers. See the
 [development commands](../../../README.md#javascript-development) for compatibility checks.
 Build sizes and runtime measurements are in the [bundle performance notes](../../BUNDLE-PERFORMANCE.md).

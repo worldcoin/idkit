@@ -72,9 +72,6 @@ importers:
       '@worldcoin/idkit-server':
         specifier: workspace:*
         version: link:../server
-      whatwg-url:
-        specifier: 14.2.0
-        version: 14.2.0
     devDependencies:
       '@types/node':
         specifier: ^20.19.30
@@ -97,6 +94,9 @@ importers:
       vitest:
         specifier: ^4.0.18
         version: 4.0.18(@types/node@20.19.30)(happy-dom@20.0.0)(tsx@4.21.0)(yaml@2.8.1)
+      whatwg-url:
+        specifier: 14.2.0
+        version: 14.2.0
 
   js/packages/react:
     dependencies:

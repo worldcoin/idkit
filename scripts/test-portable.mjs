@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { createCipheriv } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { candidatePackages, installConsumer } from "./package-consumer.mjs";
+import {
+  bridgeUrlCases,
+  opaqueRequestId,
+  serializedPollingPath,
+} from "./bridge-url-fixtures.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const require = createRequire(resolve(root, "js/packages/core/package.json"));
@@ -18,7 +23,6 @@ const { Miniflare } = runtimeRequire("miniflare");
 const candidate = candidatePackages();
 const consumer = installConsumer(candidate);
 const coreDirectory = resolve(consumer, "node_modules/@worldcoin/idkit-core");
-const reactDirectory = resolve(consumer, "node_modules/@worldcoin/idkit");
 const directory = mkdtempSync(join(tmpdir(), "idkit-portable-"));
 const config = {
   app_id: "app_staging_test",
@@ -44,23 +48,36 @@ async function smoke(IDKit) {
   check(typeof invite.expiresAt === "number", "invite expiry");
   check(request.getDebugReport().request_payload.proof_request.id.length === 36, "request UUID");
   check(request.getDebugReport().request_payload.package_version === ${JSON.stringify(candidate.manifest.packages.core.version)}, "packed version metadata");
-  return {ok:true, requests:2};
+  for (const [bridge_url, app_id, origin] of ${JSON.stringify(bridgeUrlCases)}) {
+    const start = bridgeRequests.length;
+    const custom = await IDKit.request({...config, bridge_url, app_id}).preset({type:"ProofOfHuman"});
+    check((await custom.pollOnce()).type === "waiting_for_connection", "custom bridge poll state");
+    const [post, poll] = bridgeRequests.slice(start);
+    check(post === origin + "/request", "custom bridge request URL");
+    check(poll === origin + ${JSON.stringify(serializedPollingPath)}, "serialized custom bridge poll URL");
+  }
+  return {ok:true, requests:2, customBridges:${bridgeUrlCases.length}};
 }
-const fakeFetch = async (_url,init) => {
+const bridgeRequests = [];
+const fakeFetch = async (url,init) => {
+  bridgeRequests.push(url);
   if(init?.method === "POST") {
     const body = JSON.parse(init.body);
     check(typeof body.iv === "string" && typeof body.payload === "string", "encrypted POST");
-    return new Response(JSON.stringify({request_id:body.request_id ?? "test-request"}));
+    const requestId = url === "https://bridge.worldcoin.org/request"
+      ? "test-request"
+      : ${JSON.stringify(opaqueRequestId)};
+    return new Response(JSON.stringify({request_id:body.request_id ?? requestId}));
   }
   return new Response(JSON.stringify({status:"initialized"}));
 };
 `;
-const entry = join(directory, "portable.ts");
+const entry = join(consumer, "portable.ts");
 writeFileSync(
   entry,
   `
-import { IDKit, configureIDKitRuntime, hashSignal } from ${JSON.stringify(resolve(coreDirectory, "dist/index.js"))};
-import { useIDKitRequest } from ${JSON.stringify(resolve(reactDirectory, "dist/hooks.js"))};
+import { IDKit, configureIDKitRuntime, hashSignal } from "@worldcoin/idkit-core";
+import { useIDKitRequest } from "@worldcoin/idkit/hooks";
 ${check}
 export async function run() {
   check(typeof useIDKitRequest === "function", "headless hooks import");
@@ -99,12 +116,12 @@ const completed = {
     payload: ciphertext.toString("base64"),
   },
 };
-const standaloneEntry = join(directory, "standalone.ts");
+const standaloneEntry = join(consumer, "standalone.ts");
 writeFileSync(
   standaloneEntry,
   `
-import { configureIDKitRuntime } from ${JSON.stringify(resolve(coreDirectory, "dist/browser-client.js"))};
-import { openInviteCodeRequest, openRequest } from ${JSON.stringify(resolve(reactDirectory, "dist/standalone.js"))};
+import { configureIDKitRuntime } from "@worldcoin/idkit-core";
+import { openInviteCodeRequest, openRequest } from "@worldcoin/idkit/standalone";
 ${check}
 export function open(invite, onClose) {
   configureIDKitRuntime({ fetch: (url, init) => {
@@ -138,7 +155,7 @@ export function openCompleted(handleVerify, onSuccess) {
 let browser;
 let worker;
 try {
-  let standaloneInputs = [];
+  const bundleInputs = new Map();
   await build({
     entry: [entry, standaloneEntry],
     config: false,
@@ -157,18 +174,31 @@ try {
     },
     esbuildPlugins: [
       {
-        name: "inspect-standalone-inputs",
+        name: "inspect-browser-inputs",
         setup(builder) {
           builder.onEnd(({ metafile }) => {
-            const output = Object.values(metafile?.outputs ?? {}).find(
-              (output) => output.entryPoint?.endsWith("/standalone.ts"),
-            );
-            standaloneInputs = Object.keys(output?.inputs ?? {});
+            for (const output of Object.values(metafile?.outputs ?? {})) {
+              if (output.entryPoint)
+                bundleInputs.set(
+                  basename(output.entryPoint),
+                  Object.keys(output.inputs),
+                );
+            }
           });
         },
       },
     ],
   });
+  for (const name of ["portable.ts", "standalone.ts"]) {
+    const inputs = bundleInputs.get(name) ?? [];
+    assert(
+      inputs.some((path) => path.endsWith("/dist/browser-client.js")) &&
+        inputs.every(
+          (path) => !/idkit-core\/dist\/(?:index\.js|url\.cjs)$/.test(path),
+        ),
+      `${name} must use the browser core without the portable parser`,
+    );
+  }
   const module = readFileSync(join(directory, "portable.js"), "utf8");
   assert.doesNotMatch(
     module,
@@ -187,7 +217,7 @@ try {
   });
   assert.deepEqual(
     await (await worker.dispatchFetch("https://idkit.test")).json(),
-    { ok: true, requests: 2 },
+    { ok: true, requests: 2, customBridges: bridgeUrlCases.length },
   );
   console.log(
     "workerd: browser export + hooks, hashing, bridge, invite PASS (no nodejs_compat)",
@@ -220,7 +250,11 @@ try {
       URL.revokeObjectURL(url);
     }
   }, module);
-  assert.deepEqual(result, { ok: true, requests: 2 });
+  assert.deepEqual(result, {
+    ok: true,
+    requests: 2,
+    customBridges: bridgeUrlCases.length,
+  });
   console.log(
     "Chromium: browser ESM + hooks, hashing, bridge, invite PASS (WebAssembly absent)",
   );
@@ -235,19 +269,12 @@ try {
   });
   assert.deepEqual(
     await page.evaluate(() => globalThis.checkIife(globalThis.IDKit)),
-    { ok: true, requests: 2 },
+    { ok: true, requests: 2, customBridges: bridgeUrlCases.length },
   );
   console.log(
     "Chromium: distributed IIFE bridge + invite PASS (WebAssembly absent)",
   );
-  assert(
-    standaloneInputs.some((path) => path.endsWith("/dist/browser-client.js")) &&
-      standaloneInputs.every(
-        (path) => !/idkit-core\/dist\/index\.js$/.test(path),
-      ),
-    "standalone must select the browser core entry",
-  );
-  assert(standaloneInputs.length > 0, "standalone bundle inputs");
+  const standaloneInputs = bundleInputs.get("standalone.ts");
   assert(
     standaloneInputs.every(
       (path) => !/\/node_modules\/(?:\.pnpm\/)?react(?:-dom)?[@/]/.test(path),

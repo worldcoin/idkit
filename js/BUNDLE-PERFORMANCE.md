@@ -2,11 +2,12 @@
 
 ## Decisions
 
-- Preserve 4.6.0 bridge URL validation and endpoint serialization for the
-  existing SDK entries. The portable, Node and Expo builds share one packaged
-  parser. The new standalone browser entry uses the browser's WHATWG URL
-  implementation. The package tests cover accepted custom bridge URLs and
-  the serialized polling URL sent to custom transports.
+- Keep the established bridge URL validation rules and endpoint serialization.
+  Browser builds select the host's WHATWG URL implementation for React,
+  standalone, and script-tag clients. Node, React Native, Expo, and portable
+  entry points share one packaged parser. It is a build-time dependency.
+  The package tests exercise existing custom bridge URL forms and serialized
+  polling URLs in both browser and portable SDKs.
 - Use one portable UTF-8 decoder with strict and replacement modes. Encrypted
   protocol JSON rejects malformed UTF-8. Diagnostics and bridge response
   processing retain their existing replacement behavior. The encoder uses
@@ -44,18 +45,18 @@ without application code.
 
 | Encoding | Published React | Updated React | Standalone Preact | Reduction vs. published |
 | -------- | --------------: | ------------: | ----------------: | ----------------------: |
-| Minified |       630.9 KiB |     607.8 KiB |     **152.4 KiB** |               **75.8%** |
-| Gzip     |       181.5 KiB |     172.8 KiB |      **46.8 KiB** |               **74.2%** |
-| Brotli   |       135.6 KiB |     130.5 KiB |      **40.5 KiB** |               **70.1%** |
+| Minified |       630.9 KiB |     353.9 KiB |     **152.4 KiB** |               **75.8%** |
+| Gzip     |       181.5 KiB |     106.5 KiB |      **46.8 KiB** |               **74.2%** |
+| Brotli   |       135.6 KiB |      91.7 KiB |      **40.5 KiB** |               **70.1%** |
 
 ### Other integration sizes
 
 | Browser bundle                                       | Published minified | Candidate minified | Candidate gzip | Candidate Brotli |
 | ---------------------------------------------------- | -----------------: | -----------------: | -------------: | ---------------: |
-| Core script-tag client                               |          328,456 B |          328,079 B |       89,519 B |         59,250 B |
-| React request widget, app supplies React             |          413,833 B |          390,078 B |      106,568 B |         73,815 B |
-| All three React widgets, app supplies React          |          420,655 B |          396,989 B |      107,712 B |         74,678 B |
-| React request widget with React and React DOM 19.3.1 |          638,718 B |          614,929 B |      175,786 B |        132,800 B |
+| Core script-tag client                               |          328,456 B |           69,554 B |       22,541 B |         19,776 B |
+| React request widget, app supplies React             |          413,833 B |          130,282 B |       39,251 B |         34,026 B |
+| All three React widgets, app supplies React          |          420,655 B |          137,190 B |       40,412 B |         34,987 B |
+| React request widget with React and React DOM 19.3.1 |          638,718 B |          354,956 B |      107,952 B |         92,899 B |
 | Standalone request widget with Preact                |                  — |          149,024 B |       46,825 B |         40,548 B |
 
 The complete standalone entry exposes the request, invite-code and session
@@ -93,9 +94,9 @@ widget integration.
 | npm tarball               | Published | Candidate |
 | ------------------------- | --------: | --------: |
 | `@worldcoin/idkit`        | 137,983 B | 368,331 B |
-| `@worldcoin/idkit-core`   | 737,422 B | 438,324 B |
+| `@worldcoin/idkit-core`   | 737,422 B | 371,218 B |
 | `@worldcoin/idkit-server` |  52,800 B |  53,610 B |
-| Combined                  | 928,205 B | 860,265 B |
+| Combined                  | 928,205 B | 793,159 B |
 
 ## Codec and QR performance
 

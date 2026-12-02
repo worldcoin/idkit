@@ -9,7 +9,7 @@ const specialProtocols = new Set([
   "wss:",
 ]);
 
-/** The standalone browser entry can use the host's WHATWG URL implementation. */
+/** Browser entries use the host's WHATWG URL implementation. */
 export const parseUrl: typeof parsePortableUrl = (value) => {
   const { protocol, hostname, port, pathname, href } = new URL(value);
   return {
