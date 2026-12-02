@@ -1,7 +1,5 @@
 import { memo, useMemo, type ReactElement } from "react";
-import { qrcodegen } from "../vendor/qrcodegen";
-
-const { QrCode, QrSegment } = qrcodegen;
+import { correction, generate } from "lean-qr";
 
 type QRCodeProps = {
   data: string;
@@ -11,15 +9,10 @@ type QRCodeProps = {
 function QRCodeInner({ data, size = 200 }: QRCodeProps): ReactElement {
   const dots = useMemo(() => {
     const elements: ReactElement[] = [];
-    // Keep medium correction while letting the encoder choose a version and mask.
-    const qr = QrCode.encodeSegments(
-      QrSegment.makeSegments(data),
-      QrCode.Ecc.MEDIUM,
-      1,
-      40,
-      -1,
-      false,
-    );
+    const qr = generate(data, {
+      minCorrectionLevel: correction.M,
+      maxCorrectionLevel: correction.M,
+    });
     const cellSize = size / qr.size;
     const qrList = [
       { x: 0, y: 0 },
@@ -60,7 +53,7 @@ function QRCodeInner({ data, size = 200 }: QRCodeProps): ReactElement {
           (x < 7 && y < 7) ||
           (x < 7 && y >= qr.size - 7) ||
           (x >= qr.size - 7 && y < 7);
-        if (finder || !qr.getModule(x, y)) continue;
+        if (finder || !qr.get(x, y)) continue;
 
         elements.push(
           <circle

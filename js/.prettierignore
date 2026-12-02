@@ -15,6 +15,3 @@ pnpm-lock.yaml
 # Other
 coverage/
 .turbo/
-
-# Vendored source
-packages/react/src/vendor/qrcodegen.ts
