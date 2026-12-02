@@ -1,0 +1,54 @@
+name: Cloudflare example configuration
+
+on:
+  pull_request:
+    paths:
+      - cf-worker-config.json
+      - .github/workflows/cloudflare-config.yml
+  push:
+    branches: [main]
+    paths:
+      - cf-worker-config.json
+      - .github/workflows/cloudflare-config.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        default: plan
+        options: [plan, plan-and-apply]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    cloudflare-example-configuration-${{
+    github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - run: jq -e '.workers["idkit-example"] | type == "object"' cf-worker-config.json
+
+  configure:
+    needs: validate
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+    runs-on:
+      group: arc-public-large-amd64-runner
+    environment: cloudflare-example
+    steps:
+      - uses: worldcoin/gh-actions-public/cf-worker-config@ddc98819e4f0b1d83ae632107b0e7d04059e53fa
+        with:
+          worker: idkit-example
+          config: cf-worker-config.json
+          mode: >-
+            ${{ github.event_name == 'push' && 'plan-and-apply' || inputs.mode }}
+          cf_worker_config_ref: 64e8fb2bf907b7628465e21287cd1c53f1f5de32
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
