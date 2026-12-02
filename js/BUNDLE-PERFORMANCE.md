@@ -88,6 +88,34 @@ The earlier Nayuki prototype took 2.4–3.1 times as long as the original on
 the same fixtures. The browser fixtures also independently decoded actual
 styled desktop QR screenshots.
 
+## Standalone Preact challenge build
+
+The standalone export builds the existing widget components against Preact.
+An isolated challenge-page integration used `openRequest` and plain DOM for
+the host's button and notice. It used the same bridge and backend verification calls and used a server-signed
+challenge. The asset hook extracted the same widget CSS from
+the standalone entry. The bundle contained zero React or React DOM code.
+
+| Challenge loader | Published React | Candidate React | Standalone Preact |
+| ---------------- | --------------: | --------------: | ----------------: |
+| Minified         |       631,584 B |       349,120 B |         143,186 B |
+| Gzip             |       183,921 B |       107,695 B |          46,400 B |
+| Brotli           |       137,116 B |        92,492 B |          40,276 B |
+
+The standalone loader is 77.3% smaller minified and 70.6% smaller in Brotli
+than the published React challenge. The benchmark includes the Preact and
+Lean QR license notices.
+
+Nine cold Chromium runs per build and viewport used the same throttle profile
+as above. The final standalone build reached the mobile handoff in 926 ms,
+down from 1,520 ms on the published build. The styled desktop QR was ready
+in 925 ms, down from 1,533 ms.
+
+The packed browser test covers request and invite-code startup, an option
+update, host verification before success, and dismissal. A separate local run decoded the desktop QR from
+Chromium, Firefox, and WebKit screenshots. Firefox and WebKit also reached
+the mobile handoff in the same fixture.
+
 ## Verification and release
 
 Run `pnpm build`, `pnpm test`, `pnpm type-check`, `pnpm test:conformance`,
@@ -100,5 +128,5 @@ file sizes and compress the same files with the settings above.
 
 Publish the server package before core, then publish React against that core.
 After publication the challenge page can pin the new React release and repeat
-its flow and live World App checks. The standalone Preact widget is a
-follow-up that requires agreement on its public API.
+its flow and live World App checks. The proposed standalone API is in
+`@worldcoin/idkit/standalone` and its release follows maintainer review.

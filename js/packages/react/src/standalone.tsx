@@ -23,6 +23,7 @@ export type {
   RpContext,
 } from "@worldcoin/idkit-core";
 
+// Keep the preset/constraints union intact when removing the lifecycle props.
 type StandaloneOptions<Props> = Props extends unknown
   ? Omit<Props, "open" | "onOpenChange"> & { onClose?: () => void }
   : never;

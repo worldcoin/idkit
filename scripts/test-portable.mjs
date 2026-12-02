@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createCipheriv } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -70,6 +71,34 @@ export async function run() {
 export default { async fetch() { return Response.json(await run()); } };
 `,
 );
+// Synthetic response for checking the widget's host-verification gate.
+const iv = Buffer.alloc(12);
+const cipher = createCipheriv("aes-256-gcm", Buffer.alloc(32, 7), iv);
+const proofResponse = {
+  id: "test-request",
+  version: 1,
+  responses: [
+    {
+      identifier: "proof_of_human",
+      issuer_schema_id: 1,
+      proof: "01".repeat(160),
+      nullifier: `nil_${"00".repeat(31)}01`,
+      expires_at_min: 1,
+    },
+  ],
+};
+const ciphertext = Buffer.concat([
+  cipher.update(JSON.stringify(proofResponse)),
+  cipher.final(),
+  cipher.getAuthTag(),
+]);
+const completed = {
+  status: "completed",
+  response: {
+    iv: iv.toString("base64"),
+    payload: ciphertext.toString("base64"),
+  },
+};
 const standaloneEntry = join(directory, "standalone.ts");
 writeFileSync(
   standaloneEntry,
@@ -86,11 +115,27 @@ export function open(invite, onClose) {
     updateOnClose(onClose) { widget.update({ ...options, onClose }); },
   };
 }
+export function openCompleted(handleVerify, onSuccess) {
+  configureIDKitRuntime({
+    getRandomValues: (bytes) => bytes.fill(7),
+    fetch: (url, init) => init?.method === "POST"
+      ? fakeFetch(url, init)
+      : Promise.resolve(Response.json(${JSON.stringify(completed)})),
+  });
+  return openRequest({
+    ...${JSON.stringify(config)},
+    preset: { type: "ProofOfHuman" },
+    autoClose: false,
+    handleVerify,
+    onSuccess,
+  });
+}
 `,
 );
 let browser;
 let worker;
 try {
+  let standaloneInputs = [];
   await build({
     entry: [entry, standaloneEntry],
     config: false,
@@ -104,6 +149,22 @@ try {
     treeshake: true,
     silent: true,
     outExtension: () => ({ js: ".js" }),
+    esbuildOptions(options) {
+      options.metafile = true;
+    },
+    esbuildPlugins: [
+      {
+        name: "inspect-standalone-inputs",
+        setup(builder) {
+          builder.onEnd(({ metafile }) => {
+            const output = Object.values(metafile?.outputs ?? {}).find(
+              (output) => output.entryPoint?.endsWith("/standalone.ts"),
+            );
+            standaloneInputs = Object.keys(output?.inputs ?? {});
+          });
+        },
+      },
+    ],
   });
   const module = readFileSync(join(directory, "portable.js"), "utf8");
   assert.doesNotMatch(
@@ -176,6 +237,13 @@ try {
   console.log(
     "Chromium: distributed IIFE bridge + invite PASS (WebAssembly absent)",
   );
+  assert(standaloneInputs.length > 0, "standalone bundle inputs");
+  assert(
+    standaloneInputs.every(
+      (path) => !/\/node_modules\/(?:\.pnpm\/)?react(?:-dom)?[@/]/.test(path),
+    ),
+    "standalone widget must bundle only the Preact renderer",
+  );
   const standalone = readFileSync(join(directory, "standalone.js"), "utf8");
   assert.doesNotMatch(
     standalone,
@@ -196,6 +264,17 @@ try {
         });
       };
       globalThis.openStandalone(false);
+      globalThis.openCompletedWidget = () => {
+        globalThis.standaloneWidget = api.openCompleted(
+          () =>
+            new Promise((resolve) => {
+              globalThis.finishHostVerification = resolve;
+            }),
+          (result) => {
+            globalThis.standaloneProof = result;
+          },
+        );
+      };
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -226,8 +305,26 @@ try {
   await host.waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => globalThis.closedWidgets), 1);
   assert.equal(await page.evaluate(() => globalThis.updatedWidgetClosed), true);
+  await page.evaluate(() => globalThis.openCompletedWidget());
+  await page.waitForFunction(
+    () => typeof globalThis.finishHostVerification === "function",
+  );
+  assert.equal(
+    await page.evaluate(() => globalThis.standaloneProof),
+    undefined,
+  );
+  await page.evaluate(() => globalThis.finishHostVerification());
+  await page.waitForFunction(() => Boolean(globalThis.standaloneProof));
+  assert.equal(
+    await page.evaluate(
+      () => globalThis.standaloneProof.responses[0].identifier,
+    ),
+    "proof_of_human",
+  );
+  await page.evaluate(() => globalThis.standaloneWidget.close());
+  await host.waitFor({ state: "detached" });
   console.log(
-    "Chromium: packed standalone widget request, invite, update and close PASS",
+    "Chromium: packed standalone widget request, invite, update, host verification and close PASS",
   );
 } finally {
   await browser?.close();
