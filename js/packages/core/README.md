@@ -42,12 +42,26 @@ The random provider must fill and return the supplied `Uint8Array` using secure
 entropy. The SDK fails if no secure provider is available. This configuration
 applies to client requests; generate RP signatures on your backend.
 
-Cryptographic primitives use `@noble/ciphers` and `@noble/hashes`; encodings use
-`@scure/base` and `@stablelib/utf8`. A bundled `whatwg-url` parser preserves URL
-behavior across hosts, including hosts with incomplete URL or UTF-8 globals.
-`@worldcoin/idkit-server` provides the signing helpers. These are JavaScript
-dependencies; the portable entry does not import Node built-ins. See the
+Cryptographic primitives use `@noble/ciphers` and `@noble/hashes`. Encodings use
+`@scure/base` and a portable UTF-8 codec. The SDK validates bridge URLs without
+relying on the host's URL implementation or UTF-8 globals.
+`@worldcoin/idkit-server` provides the signing helpers. See the
 [development commands](../../../README.md#javascript-development) for compatibility checks.
+Build sizes and runtime measurements are in the [bundle performance notes](../../BUNDLE-PERFORMANCE.md).
+
+### Custom bridge URLs
+
+Use an `https://` origin such as `https://bridge.example.com`. The SDK accepts
+ASCII DNS names, dotted-decimal IPv4 literals, and bracketed IPv6 literals. Use
+the ASCII (Punycode) spelling for an internationalized hostname. The default
+HTTPS port and a trailing slash are optional. Credentials, paths, query
+parameters, fragments, and ambiguous host spellings such as shortened or
+hexadecimal IPv4 addresses are rejected.
+
+Apps with an `app_staging_` ID may use loopback, private or link-local IP
+literals, `localhost`, and `*.local` hosts for development, including HTTP and
+non-default ports. If a staging URL includes a path, query, or fragment, the
+SDK replaces that suffix with its root-relative bridge endpoint.
 
 ## Script Tag / CDN
 

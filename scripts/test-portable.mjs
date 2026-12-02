@@ -92,6 +92,11 @@ try {
     module,
     /(?:from\s*|require\()["']node:|WebAssembly\.|idkit_wasm/,
   );
+  assert.doesNotMatch(
+    module,
+    /signRequest can only be used in Node\.js environments/,
+    "client-only imports must tree-shake the server signer",
+  );
   worker = new Miniflare({
     modules: true,
     script: module,

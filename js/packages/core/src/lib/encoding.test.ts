@@ -34,17 +34,32 @@ describe("portable UTF-8", () => {
       }),
       { seed: 20260912, numRuns: 300 },
     );
-    for (const bytes of [
-      [0xef, 0xbb, 0xbf],
-      [0xed, 0xa0, 0x80],
+  });
+
+  it.each(
+    [
+      [0x80],
+      [0xc0, 0xaf],
+      [0xc2],
+      [0xe0, 0x80, 0x80],
+      [0xe2, 0x82],
       [0xe2, 0x82, 0x41],
+      [0xed, 0xa0, 0x80],
       [0xf0, 0x80, 0x80, 0x80],
-    ]) {
-      expect(decodeUtf8Lossy(new Uint8Array(bytes))).toBe(
-        new TextDecoder("utf-8", { ignoreBOM: true }).decode(
-          new Uint8Array(bytes),
-        ),
-      );
-    }
+      [0xf0, 0x9f, 0x8c],
+      [0xf4, 0x90, 0x80, 0x80],
+      [0xf5, 0x80, 0x80, 0x80],
+    ].map((bytes) => [bytes]),
+  )("rejects malformed UTF-8 %j", (bytes) => {
+    const input = new Uint8Array(bytes);
+    expect(() => decodeUtf8(input)).toThrow("Invalid UTF-8");
+    expect(decodeUtf8Lossy(input)).toBe(
+      new TextDecoder("utf-8", { ignoreBOM: true }).decode(input),
+    );
+  });
+
+  it("preserves an initial BOM and decodes the highest Unicode scalar", () => {
+    const bytes = Uint8Array.of(0xef, 0xbb, 0xbf, 0xf4, 0x8f, 0xbf, 0xbf);
+    expect(decodeUtf8(bytes)).toBe("\ufeff\u{10ffff}");
   });
 });

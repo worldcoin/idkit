@@ -61,6 +61,8 @@ export const integrity = {
 export interface OracleCase {
   name: string;
   input: Record<string, any>;
+  /** The portable JS bridge URL grammar deliberately rejects this native form. */
+  portableRejects?: true;
 }
 const cases: OracleCase[] = [];
 const add = (name: string, input: Record<string, any>) =>
@@ -497,6 +499,9 @@ for (const [name, payload] of Object.entries(responses)) {
 }
 for (const [name, bytes] of Object.entries({
   badUtf8: new Uint8Array([0x82, 0x80]),
+  overlongUtf8: new Uint8Array([0xc0, 0xaf]),
+  utf8Surrogate: new Uint8Array([0xed, 0xa0, 0x80]),
+  truncatedUtf8: new Uint8Array([0xf0, 0x9f, 0x8c]),
   loneSurrogate: encodeUtf8('{"error_code":"\\ud800"}'),
 })) {
   const iv = new Uint8Array(12).fill(9);
@@ -530,18 +535,34 @@ for (const key_hex of ["00", "00".repeat(31), "00".repeat(33)])
     iv_hex: "00".repeat(12),
     plaintext_hex: "00",
   });
-for (const url of [
-  "https://例え.テスト",
-  "https://example.com/%E2%82%AC",
-  "https://[::1]",
-  "http://127.1:3000",
-  "http://0x7f000001",
-  "custom://192.168.1.2/path",
-  "https://%ff.example",
-  "https://EXAMPLE.com:443",
-]) {
-  for (const app_id of ["app_test", "app_staging_test"])
-    add(`bridge/boundary/${url}/${app_id}`, { op: "bridge_url", url, app_id });
+for (const [url, portableRejection] of [
+  ["https://例え.テスト", "both"],
+  ["https://example.com/%E2%82%AC"],
+  ["https://[::1]", "production"],
+  ["http://127.1:3000", "staging"],
+  ["http://0x7f000001", "staging"],
+  ["custom://192.168.1.2/path"],
+  ["https://%ff.example"],
+  ["https://EXAMPLE.com:443"],
+  ["https://xn--bcher-kva.example"],
+  ["https://[2001:db8::1]:443"],
+  ["https://[2001::db8::1]"],
+  ["https://example.com.", "both"],
+  ["HTTPS://example.com", "both"],
+  ["https://user:pass@example.com", "both"],
+  ["https://example.com/a/..", "both"],
+  ["https://192.168.1.2", "production"],
+] as const) {
+  for (const environment of ["production", "staging"]) {
+    const app_id = environment === "staging" ? "app_staging_test" : "app_test";
+    const portableRejects =
+      portableRejection === "both" || portableRejection === environment;
+    cases.push({
+      name: `bridge/boundary/${url}/${app_id}`,
+      input: { op: "bridge_url", url, app_id },
+      ...(portableRejects ? { portableRejects: true } : {}),
+    });
+  }
 }
 for (const [name, return_to] of Object.entries({
   NEL: "\u0085callback://ok\u0085",

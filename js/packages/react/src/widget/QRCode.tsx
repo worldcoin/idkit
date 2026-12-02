@@ -1,26 +1,7 @@
 import { memo, useMemo, type ReactElement } from "react";
-import QRCodeUtil from "qrcode/lib/core/qrcode.js";
+import { qrcodegen } from "../vendor/qrcodegen";
 
-const generateMatrix = (data: string): Array<number[]> => {
-  const arr = (
-    QRCodeUtil as {
-      create: (
-        data: string,
-        opts: { errorCorrectionLevel: string },
-      ) => { modules: { data: Uint8Array } };
-    }
-  ).create(data, { errorCorrectionLevel: "M" }).modules.data;
-  const sqrt = Math.sqrt(arr.length);
-
-  return arr.reduce(
-    (rows: Array<number[]>, key: number, index: number) => {
-      if (index % sqrt === 0) rows.push([key]);
-      else rows[rows.length - 1].push(key);
-      return rows;
-    },
-    [] as Array<number[]>,
-  );
-};
+const { QrCode, QrSegment } = qrcodegen;
 
 type QRCodeProps = {
   data: string;
@@ -30,8 +11,16 @@ type QRCodeProps = {
 function QRCodeInner({ data, size = 200 }: QRCodeProps): ReactElement {
   const dots = useMemo(() => {
     const elements: ReactElement[] = [];
-    const matrix = generateMatrix(data);
-    const cellSize = size / matrix.length;
+    // Keep medium correction while letting the encoder choose a version and mask.
+    const qr = QrCode.encodeSegments(
+      QrSegment.makeSegments(data),
+      QrCode.Ecc.MEDIUM,
+      1,
+      40,
+      -1,
+      false,
+    );
+    const cellSize = size / qr.size;
     const qrList = [
       { x: 0, y: 0 },
       { x: 1, y: 0 },
@@ -39,8 +28,8 @@ function QRCodeInner({ data, size = 200 }: QRCodeProps): ReactElement {
     ];
 
     qrList.forEach(({ x, y }) => {
-      const x1 = (matrix.length - 7) * cellSize * x;
-      const y1 = (matrix.length - 7) * cellSize * y;
+      const x1 = (qr.size - 7) * cellSize * x;
+      const y1 = (qr.size - 7) * cellSize * y;
 
       for (let i = 0; i < 3; i++) {
         elements.push(
@@ -65,28 +54,26 @@ function QRCodeInner({ data, size = 200 }: QRCodeProps): ReactElement {
       }
     });
 
-    matrix.forEach((row, i) => {
-      row.forEach((_, j) => {
-        if (!matrix[i][j]) return;
-        if (
-          (i < 7 && j < 7) ||
-          (i > matrix.length - 8 && j < 7) ||
-          (i < 7 && j > matrix.length - 8)
-        )
-          return;
+    for (let y = 0; y < qr.size; y++) {
+      for (let x = 0; x < qr.size; x++) {
+        const finder =
+          (x < 7 && y < 7) ||
+          (x < 7 && y >= qr.size - 7) ||
+          (x >= qr.size - 7 && y < 7);
+        if (finder || !qr.getModule(x, y)) continue;
 
         elements.push(
           <circle
             fill="currentColor"
             r={cellSize / 2.2}
-            key={`circle-${i}-${j}`}
-            cx={i * cellSize + cellSize / 2}
-            cy={j * cellSize + cellSize / 2}
+            key={`circle-${x}-${y}`}
+            cx={(x + 0.5) * cellSize}
+            cy={(y + 0.5) * cellSize}
             className="qr-dot"
           />,
         );
-      });
-    });
+      }
+    }
 
     return elements;
   }, [size, data]);

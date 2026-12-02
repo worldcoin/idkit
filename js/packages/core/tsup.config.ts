@@ -1,16 +1,8 @@
 import { resolve } from "node:path";
-import { portableUrlPlugin, sharedRuntimePlugin } from "./build-plugins.mjs";
+import { sharedRuntimePlugin } from "./build-plugins.mjs";
 import { defineConfig } from "tsup";
 
-const noExternal = [
-  "@noble/hashes",
-  "@noble/ciphers",
-  "@scure/base",
-  "@stablelib/utf8",
-  "whatwg-url",
-  "tr46",
-  "punycode",
-];
+const noExternal = ["@noble/hashes", "@noble/ciphers", "@scure/base"];
 
 export default defineConfig([
   {
@@ -27,10 +19,7 @@ export default defineConfig([
     target: "es2020",
     noExternal,
     external: ["expo-crypto"],
-    esbuildPlugins: [
-      portableUrlPlugin(resolve("src/lib/url-encoding.ts")),
-      sharedRuntimePlugin(resolve("src/lib/runtime.ts")),
-    ],
+    esbuildPlugins: [sharedRuntimePlugin(resolve("src/lib/runtime.ts"))],
     dts: true,
     splitting: false,
     sourcemap: false,
@@ -56,10 +45,7 @@ export default defineConfig([
     external: ["node:crypto"],
     target: "es2020",
     noExternal,
-    esbuildPlugins: [
-      portableUrlPlugin(resolve("src/lib/url-encoding.ts")),
-      sharedRuntimePlugin(resolve("src/lib/runtime.ts")),
-    ],
+    esbuildPlugins: [sharedRuntimePlugin(resolve("src/lib/runtime.ts"))],
     dts: false,
     splitting: false,
     sourcemap: false,
@@ -89,7 +75,6 @@ export default defineConfig([
     platform: "browser",
     target: "es2020",
     noExternal,
-    esbuildPlugins: [portableUrlPlugin(resolve("src/lib/url-encoding.ts"))],
     dts: false,
     splitting: false,
     sourcemap: false,

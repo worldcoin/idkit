@@ -6,8 +6,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { portableUrlPlugin } from "../js/packages/core/build-plugins.mjs";
-
 const root = fileURLToPath(new URL("../", import.meta.url));
 const binary = process.env.HERMES_BIN;
 if (!binary)
@@ -67,7 +65,7 @@ async function main() {
       check(!rejected, test.name + ": " + String(failure));
       check(canonical(value) === canonical(test.expected.value), test.name + ": Rust output mismatch");
     } else {
-      check(rejected, test.name + ": accepted input rejected by Rust");
+      check(rejected, test.name + ": accepted input rejected by the conformance case");
       assertConformanceRejection(test.input.op, test.expected.error, failure);
     }
   }
@@ -132,9 +130,6 @@ main().then(value=>print(${JSON.stringify(marker)}+JSON.stringify(value)), error
       options.supported = { ...options.supported, "async-await": false };
     },
     esbuildPlugins: [
-      portableUrlPlugin(
-        resolve(root, "js/packages/core/src/lib/url-encoding.ts"),
-      ),
       {
         name: "inspect-portable-imports",
         setup(builder) {
