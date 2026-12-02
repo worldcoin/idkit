@@ -30,7 +30,7 @@ jobs:
       should_publish: ${{ steps.config.outputs.should_publish }}
 
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 https://github.com/actions/checkout/releases/tag/v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -140,7 +140,7 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 https://github.com/actions/checkout/releases/tag/v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -159,13 +159,13 @@ jobs:
           git checkout --detach "$TARGET_SHA"
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0 https://github.com/actions/setup-node/releases/tag/v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0 https://github.com/actions/setup-node/releases/tag/v7.1.0
         with:
           node-version: "24.22.1"
           registry-url: "https://registry.npmjs.org"
 
       - name: Install pnpm
-        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0 https://github.com/pnpm/action-setup/releases/tag/v4.3.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 https://github.com/pnpm/action-setup/releases/tag/v6.1.1
         with:
           version: 9.15.4
 

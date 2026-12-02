@@ -3,7 +3,7 @@ module github.com/worldcoin/idkit/go/idkit
 go 1.26.0
 
 require (
-	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.0.1
+	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
 	golang.org/x/crypto v0.59.0
 )
 

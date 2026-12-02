@@ -34,7 +34,8 @@
     "overrides": {
       "postcss": "8.5.33",
       "source-map-js": "1.3.0",
-      "next@15.5.29>sharp": "0.35.6"
+      "next@15.5.29>sharp": "0.35.6",
+      "ws": "8.23.0"
     }
   }
 }

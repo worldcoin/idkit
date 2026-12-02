@@ -83,7 +83,7 @@ jobs:
 
       - name: Checkout code
         if: steps.config.outputs.should_publish == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 https://github.com/actions/checkout/releases/tag/v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
           ref: ${{ steps.config.outputs.ref }}
@@ -157,7 +157,7 @@ jobs:
     runs-on: macos-15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 https://github.com/actions/checkout/releases/tag/v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.prepare.outputs.ref }}
@@ -172,7 +172,7 @@ jobs:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
       - name: Setup Swift
-        uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0 https://github.com/swift-actions/setup-swift/releases/tag/v2.4.0
+        uses: swift-actions/setup-swift@364295d9c23900ce04d4e5cc708387921b4e50f9 # v3 https://github.com/swift-actions/setup-swift/releases/tag/v3
 
       - name: Build Swift artifacts
         run: scripts/package-swift.sh
@@ -189,7 +189,7 @@ jobs:
       - name: Create draft release in idkit-swift
         id: release
         # zizmor: ignore[superfluous-actions] -- Reuses drafts and replaces assets after failed releases.
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2 https://github.com/softprops/action-gh-release/releases/tag/v2.6.2
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4 https://github.com/softprops/action-gh-release/releases/tag/v3.0.4
         with:
           repository: worldcoin/idkit-swift
           name: ${{ needs.prepare.outputs.version }}
@@ -204,7 +204,7 @@ jobs:
             Please review https://github.com/worldcoin/idkit/releases/tag/${{ needs.prepare.outputs.version }} for release notes.
 
       - name: Checkout idkit-swift repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 https://github.com/actions/checkout/releases/tag/v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
         with:
           persist-credentials: false
           repository: worldcoin/idkit-swift

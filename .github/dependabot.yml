@@ -7,7 +7,6 @@ updates:
       - .github/workflows/relyance-sci.yml
     assignees:
       - Takaros999
-      - kartike
     schedule:
       interval: monthly
     cooldown:
@@ -23,7 +22,6 @@ updates:
       - /tools/runtime
     assignees:
       - Takaros999
-      - kartike
     schedule:
       interval: monthly
     cooldown:
@@ -35,7 +33,6 @@ updates:
     directory: /
     assignees:
       - Takaros999
-      - kartike
     schedule:
       interval: monthly
     cooldown:
@@ -47,7 +44,6 @@ updates:
     directory: /go/idkit
     assignees:
       - Takaros999
-      - kartike
     schedule:
       interval: monthly
     cooldown:
