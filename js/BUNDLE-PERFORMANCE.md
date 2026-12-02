@@ -37,6 +37,22 @@ The baseline installs published IDKit and core 4.6.0 and server 1.2.0. The
 candidate installs locally packed SDK packages. Gzip uses level 9. Brotli
 uses quality 11.
 
+### Complete widget bundle
+
+Each complete bundle includes the request, invite-code, and session
+widgets, their public helpers, inline styles, the QR encoder, and the rendering
+runtime. The React builds include React and React DOM 19.3.1. The standalone
+build includes Preact. Both baselines use the same esbuild settings and
+include no host application code.
+
+| Encoding | Published React | Updated React | Standalone Preact | Reduction vs. published |
+| -------- | --------------: | ------------: | ----------------: | ----------------------: |
+| Minified |       630.9 KiB |     355.2 KiB |     **153.8 KiB** |               **75.6%** |
+| Gzip     |       181.5 KiB |     107.1 KiB |      **47.4 KiB** |               **73.9%** |
+| Brotli   |       135.6 KiB |      92.2 KiB |      **40.9 KiB** |               **69.8%** |
+
+### Other integration sizes
+
 | Browser bundle                                       | Published minified | Candidate minified | Candidate gzip | Candidate Brotli |
 | ---------------------------------------------------- | -----------------: | -----------------: | -------------: | ---------------: |
 | Core script-tag client                               |          328,456 B |           70,976 B |       23,122 B |         20,267 B |
@@ -44,7 +60,6 @@ uses quality 11.
 | All three React widgets, app supplies React          |          420,655 B |          138,593 B |       40,975 B |         35,468 B |
 | React request widget with React and React DOM 19.3.1 |          638,718 B |          356,359 B |      108,514 B |         93,516 B |
 | Standalone request widget with Preact                |                  — |          150,427 B |       47,396 B |         41,054 B |
-| Complete standalone entry with Preact                |                  — |          157,457 B |       48,492 B |         41,924 B |
 
 The complete standalone entry exposes the request, invite-code and session
 widgets and their public helpers. The React entry uses the rendering runtime
@@ -65,8 +80,8 @@ Firefox 110, and Safari 16. Keep license comments at the end of the bundle.
 - The complete React widget fixture exports the three widgets and
   `all`, `any`, `CredentialRequest`, `enumerate`, and `IDKitErrorCodes`.
   Externalize React and React DOM for a host that already loads them.
-  Include `createRoot` from `react-dom/client` to measure a self-contained React
-  request fixture.
+  Include `createRoot` from `react-dom/client` and bundle both packages
+  to measure the complete or request-only React widget with its runtime.
 - The complete standalone fixture exports everything from
   `@worldcoin/idkit/standalone` and bundles all its dependencies.
 - Measure the distributed `dist/idkit.global.js` directly for the core
