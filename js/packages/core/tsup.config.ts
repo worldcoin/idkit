@@ -1,8 +1,25 @@
 import { resolve } from "node:path";
-import { sharedRuntimePlugin } from "./build-plugins.mjs";
+import { portableUrlPlugin, redirectCoreModule } from "./build-plugins.mjs";
 import { defineConfig } from "tsup";
 
-const noExternal = ["@noble/hashes", "@noble/ciphers", "@scure/base"];
+const cryptoDependencies = ["@noble/hashes", "@noble/ciphers", "@scure/base"];
+const urlDependencies = ["whatwg-url", "tr46", "punycode"];
+
+const urlCodec = portableUrlPlugin(resolve("src/lib/url-encoding.ts"));
+const runtime = redirectCoreModule(
+  resolve("src/lib/runtime.ts"),
+  "./runtime.cjs",
+  true,
+);
+const portableUrl = redirectCoreModule(
+  resolve("src/lib/url.ts"),
+  "./url.cjs",
+  true,
+);
+const browserUrl = redirectCoreModule(
+  resolve("src/lib/url.ts"),
+  resolve("src/lib/url-browser.ts"),
+);
 
 export default defineConfig([
   {
@@ -17,9 +34,9 @@ export default defineConfig([
     format: ["esm", "cjs"],
     platform: "browser",
     target: "es2020",
-    noExternal,
+    noExternal: cryptoDependencies,
     external: ["expo-crypto"],
-    esbuildPlugins: [sharedRuntimePlugin(resolve("src/lib/runtime.ts"))],
+    esbuildPlugins: [portableUrl, runtime],
     dts: true,
     splitting: false,
     sourcemap: false,
@@ -44,8 +61,22 @@ export default defineConfig([
     platform: "browser",
     external: ["node:crypto"],
     target: "es2020",
-    noExternal,
-    esbuildPlugins: [sharedRuntimePlugin(resolve("src/lib/runtime.ts"))],
+    noExternal: cryptoDependencies,
+    esbuildPlugins: [portableUrl, runtime],
+    dts: false,
+    splitting: false,
+    sourcemap: false,
+    treeshake: true,
+    outDir: "dist",
+  },
+  {
+    entry: { "browser-client": "src/index.ts" },
+    clean: ["browser-client.*"],
+    format: ["esm", "cjs"],
+    platform: "browser",
+    target: "es2020",
+    noExternal: cryptoDependencies,
+    esbuildPlugins: [browserUrl, runtime],
     dts: false,
     splitting: false,
     sourcemap: false,
@@ -68,13 +99,29 @@ export default defineConfig([
     outExtension: () => ({ js: ".cjs" }),
   },
   {
+    // Share the pinned parser across portable, Node and Expo entry points.
+    entry: { url: "src/lib/url.ts" },
+    clean: ["url.*"],
+    format: ["cjs"],
+    platform: "browser",
+    target: "es2020",
+    noExternal: urlDependencies,
+    esbuildPlugins: [urlCodec],
+    dts: false,
+    splitting: false,
+    sourcemap: false,
+    treeshake: true,
+    outDir: "dist",
+  },
+  {
     entry: { idkit: "src/browser.ts" },
     clean: ["idkit.global.*"],
     format: ["iife"],
     globalName: "IDKitBundle",
     platform: "browser",
     target: "es2020",
-    noExternal,
+    noExternal: [...cryptoDependencies, ...urlDependencies],
+    esbuildPlugins: [urlCodec],
     dts: false,
     splitting: false,
     sourcemap: false,

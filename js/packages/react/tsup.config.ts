@@ -39,7 +39,18 @@ export default defineConfig((options) => [
     banner: {
       js: `/*! Preact\n${readFileSync("node_modules/preact/LICENSE", "utf8")}*/`,
     },
-    noExternal: [/^(react|react-dom|preact)(\/|$)/],
+    noExternal: [/^(react|react-dom|preact)(\/|$)/, /^@worldcoin\/idkit-core$/],
+    esbuildPlugins: [
+      {
+        name: "idkit-standalone-browser-core",
+        setup(build) {
+          build.onResolve({ filter: /^@worldcoin\/idkit-core$/ }, () => ({
+            path: "@worldcoin/idkit-core/browser",
+            external: true,
+          }));
+        },
+      },
+    ],
     esbuildOptions(options) {
       options.alias = {
         react: "preact/compat",

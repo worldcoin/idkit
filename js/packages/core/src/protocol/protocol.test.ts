@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import nullifierVectors from "../../../../../test-vectors/nullifier.json";
 import { hashSignal } from "../lib/hashing";
-import { resolveBridgeEndpoint } from "../lib/url";
+import { parseUrl, resolveBridgeEndpoint } from "../lib/url";
 import type { BuilderConfig, Preset } from "../types/protocol";
 import {
   bridgeResponseToResult,
@@ -362,70 +362,31 @@ describe("protocol request boundaries", () => {
   });
 });
 
-describe("portable bridge URLs", () => {
-  it.each([
-    ["https://EXAMPLE.com:443/", "https://example.com"],
-    ["https://xn--bcher-kva.example", "https://xn--bcher-kva.example"],
-    ["https://[2001:db8::1]", "https://[2001:db8::1]"],
-    ["https://[::ffff:8.8.8.8]", "https://[::ffff:8.8.8.8]"],
-  ])("joins a root endpoint at %s", (bridge, origin) => {
-    expect(() => validateBridgeUrl(bridge, "app_test")).not.toThrow();
-    expect(resolveBridgeEndpoint(bridge, "/request")).toBe(origin + "/request");
+describe("portable URL parsing", () => {
+  it("uses IDNA and relative resolution without relying on host URL getters", () => {
+    expect(parseUrl("https://BÜCHER.example:443/")).toMatchObject({
+      hostname: "xn--bcher-kva.example",
+      port: "",
+      pathname: "/",
+      hostKind: "domain",
+    });
+    expect(
+      resolveBridgeEndpoint(
+        "https://BÜCHER.example:443/old?old#fragment",
+        "/response/x y",
+      ),
+    ).toBe("https://xn--bcher-kva.example/response/x%20y");
   });
-
-  it.each([
-    "localhost",
-    "dev.localhost",
-    "wallet.local",
-    "127.0.0.1",
-    "10.2.3.4",
-    "172.16.0.1",
-    "192.168.20.1",
-    "169.254.169.254",
-    "[::]",
-    "[::1]",
-    "[0:0:0:0:0:0:0:1]",
-    "[::ffff:127.0.0.1]",
-    "[::ffff:7f00:1]",
-    "[fd12::1]",
-    "[fe80::1]",
-  ])("allows local host %s only in staging", (host) => {
-    expect(() => validateBridgeUrl(`https://${host}`, "app_test")).toThrow(
-      "staging",
-    );
-    const bridge = `http://${host}:3000/old?x#y`;
-    expect(() => validateBridgeUrl(bridge, "app_staging_test")).not.toThrow();
-    expect(resolveBridgeEndpoint(bridge, "/response/id")).toBe(
-      `http://${host}:3000/response/id`,
-    );
-  });
-
-  it.each([
-    "HTTPS://example.com",
-    "https://bücher.example",
-    "https://example.com.",
-    "https://user:pass@example.com",
-    "https://example.com\\@localhost",
-    "https://example.com\n",
-    "https://exam\tple.com",
-    "https:///example.com",
-    "https://example.com/a/..",
-    "https://example.com:65536",
-    "https://example.com:",
-    "https://%31%32%37.0.0.1",
-    "http://127.1:3000",
-    "http://2130706433",
-    "http://0x7f000001",
-    "http://0177.0.0.1",
-    "custom://localhost/path",
-    "https://[2001::db8::1]",
-    "https://[2001:db8:1]",
-    "https://[::ffff:127.00.0.1]",
-  ])("rejects ambiguous or invalid URL %j", (bridge) => {
-    expect(() => validateBridgeUrl(bridge, "app_staging_test")).toThrow(
-      "Bridge URL",
-    );
-    expect(() => validateBridgeUrl(bridge, "app_test")).toThrow("Bridge URL");
+  it("classifies numeric opaque hosts separately from IPv4", () => {
+    expect(() =>
+      validateBridgeUrl("http://2130706433/path", "app_staging_test"),
+    ).not.toThrow();
+    expect(() =>
+      validateBridgeUrl("custom://10.1.2.3/path", "app_staging_test"),
+    ).toThrow("HTTPS");
+    expect(() =>
+      validateBridgeUrl("custom://localhost/path", "app_staging_test"),
+    ).not.toThrow();
   });
 });
 

@@ -56,22 +56,12 @@ function rust(inputs: Record<string, any>[]): OracleOutput[] {
 // Expected values always come from the current production Rust core. The
 // optional export lets other JS engines run these same cases without snapshots.
 const outputs = binary ? rust(fixedCases.map((test) => test.input)) : [];
-const portableRejection = {
-  ok: false,
-  error: {
-    kind: "invalid_configuration",
-    message: "URL rejected by the portable bridge grammar",
-  },
-} as const;
-const expected = fixedCases.map((test, i) =>
-  test.portableRejects ? portableRejection : outputs[i]!,
-);
 if (process.env.IDKIT_CONFORMANCE_CORPUS) {
   if (!binary) throw new Error("Corpus export requires IDKIT_RUST_ORACLE");
   writeFileSync(
     process.env.IDKIT_CONFORMANCE_CORPUS,
     JSON.stringify({
-      cases: fixedCases.map((test, i) => ({ ...test, expected: expected[i] })),
+      cases: fixedCases.map((test, i) => ({ ...test, expected: outputs[i] })),
     }),
   );
 }
@@ -199,10 +189,7 @@ describe("conformance rejection classifier", () => {
 
 describe.skipIf(!binary)("live native Rust conformance", () => {
   fixedCases.forEach((test, i) =>
-    it(test.name, () => {
-      if (test.portableRejects) expect(outputs[i]?.ok).toBe(true);
-      compare(test, expected[i]);
-    }),
+    it(test.name, () => compare(test, outputs[i]!)),
   );
 
   it("matches native credential schema IDs, error codes, and presets", () => {

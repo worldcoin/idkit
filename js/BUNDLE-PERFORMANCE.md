@@ -2,14 +2,11 @@
 
 ## Decisions
 
-- Validate the bridge authority and join SDK-owned endpoints without relying on
-  host URL globals. The default bridge and conventional HTTPS custom origins
-  keep working. The JavaScript SDK rejects ambiguous syntax such as credentials,
-  uppercase schemes, Unicode hostnames, trailing dots, and noncanonical IPv4.
-  Use an ASCII (Punycode) hostname for IDNs. Staging apps retain the ability to
-  use local bridges over HTTP and non-default ports. The differential tests
-  explicitly identify URL forms intentionally rejected by JavaScript that Rust
-  still accepts.
+- Preserve 4.6.0 bridge URL validation and endpoint serialization for the
+  existing SDK entries. The portable, Node and Expo builds share one packaged
+  parser. The new standalone browser entry uses the browser's WHATWG URL
+  implementation. The package tests cover accepted custom bridge URLs and
+  the serialized polling URL sent to custom transports.
 - Use one portable UTF-8 decoder with strict and replacement modes. Encrypted
   protocol JSON rejects malformed UTF-8. Diagnostics and bridge response
   processing retain their existing replacement behavior. The encoder uses
@@ -42,24 +39,24 @@ uses quality 11.
 Each complete bundle includes the request, invite-code, and session
 widgets, their public helpers, inline styles, the QR encoder, and the rendering
 runtime. The React builds include React and React DOM 19.3.1. The standalone
-build includes Preact. Both baselines use the same esbuild settings and
-include no host application code.
+build includes Preact. All three use the same esbuild settings. The fixtures export the widget APIs
+without application code.
 
 | Encoding | Published React | Updated React | Standalone Preact | Reduction vs. published |
 | -------- | --------------: | ------------: | ----------------: | ----------------------: |
-| Minified |       630.9 KiB |     355.2 KiB |     **153.8 KiB** |               **75.6%** |
-| Gzip     |       181.5 KiB |     107.1 KiB |      **47.4 KiB** |               **73.9%** |
-| Brotli   |       135.6 KiB |      92.2 KiB |      **40.9 KiB** |               **69.8%** |
+| Minified |       630.9 KiB |     607.8 KiB |     **152.4 KiB** |               **75.8%** |
+| Gzip     |       181.5 KiB |     172.8 KiB |      **46.8 KiB** |               **74.2%** |
+| Brotli   |       135.6 KiB |     130.5 KiB |      **40.5 KiB** |               **70.1%** |
 
 ### Other integration sizes
 
 | Browser bundle                                       | Published minified | Candidate minified | Candidate gzip | Candidate Brotli |
 | ---------------------------------------------------- | -----------------: | -----------------: | -------------: | ---------------: |
-| Core script-tag client                               |          328,456 B |           70,976 B |       23,122 B |         20,267 B |
-| React request widget, app supplies React             |          413,833 B |          131,685 B |       39,812 B |         34,560 B |
-| All three React widgets, app supplies React          |          420,655 B |          138,593 B |       40,975 B |         35,468 B |
-| React request widget with React and React DOM 19.3.1 |          638,718 B |          356,359 B |      108,514 B |         93,516 B |
-| Standalone request widget with Preact                |                  — |          150,427 B |       47,396 B |         41,054 B |
+| Core script-tag client                               |          328,456 B |          328,079 B |       89,519 B |         59,250 B |
+| React request widget, app supplies React             |          413,833 B |          390,078 B |      106,568 B |         73,815 B |
+| All three React widgets, app supplies React          |          420,655 B |          396,989 B |      107,712 B |         74,678 B |
+| React request widget with React and React DOM 19.3.1 |          638,718 B |          614,929 B |      175,786 B |        132,800 B |
+| Standalone request widget with Preact                |                  — |          149,024 B |       46,825 B |         40,548 B |
 
 The complete standalone entry exposes the request, invite-code and session
 widgets and their public helpers. The React entry uses the rendering runtime
@@ -95,10 +92,10 @@ widget integration.
 
 | npm tarball               | Published | Candidate |
 | ------------------------- | --------: | --------: |
-| `@worldcoin/idkit`        | 137,983 B | 368,327 B |
-| `@worldcoin/idkit-core`   | 737,422 B | 241,408 B |
+| `@worldcoin/idkit`        | 137,983 B | 368,331 B |
+| `@worldcoin/idkit-core`   | 737,422 B | 438,324 B |
 | `@worldcoin/idkit-server` |  52,800 B |  53,610 B |
-| Combined                  | 928,205 B | 663,345 B |
+| Combined                  | 928,205 B | 860,265 B |
 
 ## Codec and QR performance
 

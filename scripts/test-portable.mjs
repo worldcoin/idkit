@@ -103,12 +103,15 @@ const standaloneEntry = join(directory, "standalone.ts");
 writeFileSync(
   standaloneEntry,
   `
-import { configureIDKitRuntime } from ${JSON.stringify(resolve(coreDirectory, "dist/index.js"))};
+import { configureIDKitRuntime } from ${JSON.stringify(resolve(coreDirectory, "dist/browser-client.js"))};
 import { openInviteCodeRequest, openRequest } from ${JSON.stringify(resolve(reactDirectory, "dist/standalone.js"))};
 ${check}
 export function open(invite, onClose) {
-  configureIDKitRuntime({ fetch: fakeFetch });
-  const options = { ...${JSON.stringify(config)}, preset: { type: "ProofOfHuman" }, onSuccess() {}, onClose };
+  configureIDKitRuntime({ fetch: (url, init) => {
+    check(url.startsWith("https://xn--bcher-kva.example/"), "canonical standalone bridge URL");
+    return fakeFetch(url, init);
+  }});
+  const options = { ...${JSON.stringify(config)}, bridge_url: "HTTPS://bücher.example", preset: { type: "ProofOfHuman" }, onSuccess() {}, onClose };
   const widget = invite ? openInviteCodeRequest(options) : openRequest(options);
   return {
     close: widget.close,
@@ -236,6 +239,13 @@ try {
   );
   console.log(
     "Chromium: distributed IIFE bridge + invite PASS (WebAssembly absent)",
+  );
+  assert(
+    standaloneInputs.some((path) => path.endsWith("/dist/browser-client.js")) &&
+      standaloneInputs.every(
+        (path) => !/idkit-core\/dist\/index\.js$/.test(path),
+      ),
+    "standalone must select the browser core entry",
   );
   assert(standaloneInputs.length > 0, "standalone bundle inputs");
   assert(

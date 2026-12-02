@@ -1,5 +1,5 @@
 import type { BuilderConfig } from "../types/protocol";
-import { parseBridgeUrl } from "../lib/url";
+import { parseUrl } from "../lib/url";
 
 /** BN254 scalar / BabyJubJub base field, as used by world-id-primitives. */
 export const FIELD_MODULUS =
@@ -70,27 +70,31 @@ export function normalizeRpId(value: unknown): string {
 }
 
 export function validateBridgeUrl(value: string, appId: string): void {
-  let url: ReturnType<typeof parseBridgeUrl>;
+  let url: ReturnType<typeof parseUrl>;
   try {
-    url = parseBridgeUrl(value);
+    url = parseUrl(value);
   } catch {
     return invalidConfiguration("Failed to parse Bridge URL");
   }
-  if (url.local) {
-    if (appId.startsWith("app_staging_")) return;
-    return invalidConfiguration("Local bridge hosts require a staging app.");
-  }
+  const host = url.hostname.toLowerCase();
+  const octets = url.hostKind === "ipv4" ? host.split(".").map(Number) : [];
+  const devHost =
+    (url.hostKind === "domain" &&
+      (host === "localhost" || host.endsWith(".local"))) ||
+    (url.hostKind === "ipv6" && host === "[::1]") ||
+    octets[0] === 127 ||
+    octets[0] === 10 ||
+    (octets[0] === 172 && octets[1]! >= 16 && octets[1]! <= 31) ||
+    (octets[0] === 192 && octets[1] === 168);
+  if (appId.startsWith("app_staging_") && devHost) return;
   const errors: string[] = [];
-  if (url.scheme !== "https") errors.push("Bridge URL must use HTTPS.");
-  if (url.port !== undefined)
+  if (url.protocol !== "https:") errors.push("Bridge URL must use HTTPS.");
+  if (url.port !== "")
     errors.push("Bridge URL must use the default port (443).");
-  const path = url.suffix.split(/[?#]/, 1)[0];
-  if (path !== "" && path !== "/")
+  if (url.pathname !== "" && url.pathname !== "/")
     errors.push("Bridge URL must not have a path.");
-  if (url.suffix.split("#", 1)[0].includes("?"))
-    errors.push("Bridge URL must not have query parameters.");
-  if (url.suffix.includes("#"))
-    errors.push("Bridge URL must not have a fragment.");
+  if (url.hasQuery) errors.push("Bridge URL must not have query parameters.");
+  if (url.hasFragment) errors.push("Bridge URL must not have a fragment.");
   if (errors.length) invalidConfiguration(errors.join(" "));
 }
 
