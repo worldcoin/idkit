@@ -58,7 +58,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 https://github.com/actions/setup-go/releases/tag/v7.1.0
         with:
-          go-version-file: go/idkit/go.mod
+          go-version: "1.27.4"
 
       - name: Check formatting
         working-directory: go/idkit
@@ -87,7 +87,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 https://github.com/actions/setup-go/releases/tag/v7.1.0
         with:
-          go-version-file: go/idkit/go.mod
+          go-version: "1.27.4"
 
       - name: Read rust-toolchain
         id: rust-version
