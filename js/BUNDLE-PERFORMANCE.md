@@ -17,10 +17,11 @@ This change implements the first three upstream steps of the
   protocol JSON rejects malformed UTF-8. Diagnostics and bridge response
   processing retain their existing replacement behavior. The encoder uses
   Unicode scalar replacement for unpaired UTF-16 surrogates.
-- Vendor Project Nayuki's MIT-licensed TypeScript QR encoder at the commit
-  recorded in its header. Keep medium error correction, styled dots and
-  finder patterns. An independent ZXing decoder checks the payload and
-  correction level. The encoder can choose a different symbol size and mask.
+- Pin the zero-dependency, MIT-licensed Lean QR 2.7.4. Keep medium error
+  correction, styled dots and finder patterns. An independent ZXing decoder
+  checks the payload and correction level. The encoder can choose a different
+  mask. Lean QR matched the original symbol dimensions for the three tested
+  connector payloads.
 - Preserve the public package exports, including signing and session helpers.
   The server signer configures secp256k1 when called so client-only ESM
   bundles can discard it. The bridge still uses the shared nullifier parser.
@@ -39,16 +40,15 @@ uses locally packed packages. Gzip uses level 9 and Brotli uses quality 11.
 | ------------------------------------- | --------: | --------: | -----: |
 | Core `dist/index.js`, raw             | 449,760 B | 129,449 B | −71.2% |
 | Core `dist/idkit.global.js`, minified | 329,470 B |  70,976 B | −78.5% |
-| React `dist/index.js`, raw            |  92,389 B | 126,069 B | +36.5% |
-| Challenge `loader.js`, minified       | 631,584 B | 354,152 B | −43.9% |
-| Challenge `loader.js`, gzip           | 183,921 B | 108,471 B | −41.0% |
-| Challenge `loader.js`, Brotli         | 137,116 B |  92,956 B | −32.2% |
+| React `dist/index.js`, raw            |  92,389 B |  93,253 B |  +0.9% |
+| Challenge `loader.js`, minified       | 631,584 B | 349,120 B | −44.7% |
+| Challenge `loader.js`, gzip           | 183,921 B | 107,695 B | −41.4% |
+| Challenge `loader.js`, Brotli         | 137,116 B |  92,492 B | −32.5% |
 
-The React file now contains the QR implementation. In the challenge build,
-the published QR dependency contributed 20,407 bytes and the React SDK
-contributed 42,111 bytes. The candidate combines them in 53,979 bytes. The
-server signing entry fell from 12,246 bytes to zero. The shared nullifier
-parser still contributes 1,319 bytes.
+In the challenge build, the published QR encoder contributed 20,407 bytes
+and Lean QR contributes 6,902 bytes, about 66% less. The server signing
+entry fell from 12,246 bytes to zero. The shared nullifier parser still
+contributes 1,319 bytes.
 
 As a control, building the same challenge with locally packed `c8cf471` SDK
 packages produced a 633,077-byte minified loader and a 137,655-byte Brotli
@@ -62,28 +62,31 @@ fresh browser context, Brotli assets, 4× CPU throttling, 1.6 Mbps download,
 0.8 Mbps upload, and 150 ms latency. Medians are from nine runs per build and
 viewport after one warm-up, with build order alternated. Readiness means the
 styled desktop QR or mobile handoff link was present and usable. These numbers
-describe the fixture and throttle profile.
+describe the fixture and throttle profile. The timed build preceded the final
+Lean QR license header, which is included in the byte counts above.
 
 | Metric                                          | Published | Candidate |
 | ----------------------------------------------- | --------: | --------: |
-| Mobile handoff ready, 390 × 844                 |  1,540 ms |  1,277 ms |
+| Mobile handoff ready, 390 × 844                 |  1,540 ms |  1,273 ms |
 | Desktop QR ready, 1440 × 900                    |  1,521 ms |  1,275 ms |
 | Mobile loader response end to script load event |    100 ms |     66 ms |
 
-Node 24.22.2 codec and QR timings are medians from 15 paired batches after
-warm-up. The text inputs were roughly 2 KiB JSON payloads with ASCII and
+Node 24.22.2 codec timings are medians from 15 paired batches after warm-up. The text inputs were roughly 2 KiB JSON payloads with ASCII and
 mixed Unicode. QR timings measure symbol generation before React rendering.
 
-| Operation                                   |           Before |      Candidate |
-| ------------------------------------------- | ---------------: | -------------: |
-| ASCII encode / strict decode                | 16.12 / 35.40 µs | 2.71 / 5.72 µs |
-| Mixed Unicode encode / strict decode        | 30.22 / 36.74 µs | 3.53 / 6.24 µs |
-| Request QR (41 → 45 modules per side)       |          0.29 ms |        0.79 ms |
-| Invite QR (37 → 37 modules per side)        |          0.17 ms |        0.52 ms |
-| Long override QR (57 → 61 modules per side) |          0.61 ms |        1.48 ms |
+| Operation                              |           Before |      Candidate |
+| -------------------------------------- | ---------------: | -------------: |
+| ASCII encode / strict decode           | 16.12 / 35.40 µs | 2.71 / 5.72 µs |
+| Mixed Unicode encode / strict decode   | 30.22 / 36.74 µs | 3.53 / 6.24 µs |
+| Request QR (41 modules per side)       |         0.268 ms |       0.195 ms |
+| Invite QR (37 modules per side)        |         0.154 ms |       0.146 ms |
+| Long override QR (57 modules per side) |         0.571 ms |       0.433 ms |
 
-The candidate costs about 0.35–0.87 ms more per QR generation on this machine.
-The actual styled desktop QR decoded from Chromium screenshots with both builds.
+QR results are medians of 11 alternated batches of 100 calls per connector
+after warm-up. Lean QR encoded these fixtures 5–27% faster than the original.
+The earlier Nayuki prototype took 2.4–3.1 times as long as the original on
+the same fixtures. The browser fixtures also independently decoded actual
+styled desktop QR screenshots.
 
 ## Verification and release
 
