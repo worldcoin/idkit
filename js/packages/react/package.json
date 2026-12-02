@@ -15,6 +15,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./standalone": {
+      "types": "./dist/standalone.d.ts",
+      "import": "./dist/standalone.js",
+      "require": "./dist/standalone.cjs"
+    },
     "./signing": {
       "types": "./dist/signing.d.ts",
       "import": "./dist/signing.js",
@@ -48,6 +53,9 @@
   },
   "typesVersions": {
     "*": {
+      "standalone": [
+        "./dist/standalone.d.ts"
+      ],
       "signing": [
         "./dist/signing.d.ts"
       ],
@@ -112,6 +120,7 @@
     "happy-dom": "20.0.0",
     "postcss": "8.5.6",
     "postcss-import": "16.1.1",
+    "preact": "11.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tsup": "^8.5.1",

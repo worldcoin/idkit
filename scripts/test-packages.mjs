@@ -30,6 +30,9 @@ for (const specifier of [
   assert.equal(Nullifier.fromCanonicalString(canonical).toBigInt(), 26n);
   assert.equal(JSON.stringify({nullifier:value}), JSON.stringify({nullifier:hex}));
 }
+const standalone = await loadNullifier('@worldcoin/idkit/standalone');
+for (const name of ['openRequest', 'openInviteCodeRequest', 'openSession'])
+  assert.equal(typeof standalone[name], 'function');
 const core = CORE_IMPORT;
 const hooks = HOOKS_IMPORT;
 if (hooks) { assert.equal(typeof hooks.useIDKitRequest, 'function'); assert.equal(hooks.configureIDKitRuntime, core.configureIDKitRuntime); }

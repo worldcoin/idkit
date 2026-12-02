@@ -70,11 +70,29 @@ export async function run() {
 export default { async fetch() { return Response.json(await run()); } };
 `,
 );
+const standaloneEntry = join(directory, "standalone.ts");
+writeFileSync(
+  standaloneEntry,
+  `
+import { configureIDKitRuntime } from ${JSON.stringify(resolve(coreDirectory, "dist/index.js"))};
+import { openInviteCodeRequest, openRequest } from ${JSON.stringify(resolve(reactDirectory, "dist/standalone.js"))};
+${check}
+export function open(invite, onClose) {
+  configureIDKitRuntime({ fetch: fakeFetch });
+  const options = { ...${JSON.stringify(config)}, preset: { type: "ProofOfHuman" }, onSuccess() {}, onClose };
+  const widget = invite ? openInviteCodeRequest(options) : openRequest(options);
+  return {
+    close: widget.close,
+    updateOnClose(onClose) { widget.update({ ...options, onClose }); },
+  };
+}
+`,
+);
 let browser;
 let worker;
 try {
   await build({
-    entry: [entry],
+    entry: [entry, standaloneEntry],
     config: false,
     format: ["esm"],
     platform: "browser",
@@ -157,6 +175,59 @@ try {
   );
   console.log(
     "Chromium: distributed IIFE bridge + invite PASS (WebAssembly absent)",
+  );
+  const standalone = readFileSync(join(directory, "standalone.js"), "utf8");
+  assert.doesNotMatch(
+    standalone,
+    /(?:from\s*|require\()["']react(?:-dom)?(?:[/"'])/,
+  );
+
+  await page.reload();
+  await page.evaluate(async (source) => {
+    const url = URL.createObjectURL(
+      new Blob([source], { type: "text/javascript" }),
+    );
+    try {
+      const api = await import(url);
+      globalThis.closedWidgets = 0;
+      globalThis.openStandalone = (invite) => {
+        globalThis.standaloneWidget = api.open(invite, () => {
+          globalThis.closedWidgets++;
+        });
+      };
+      globalThis.openStandalone(false);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }, standalone);
+
+  const host = page.locator("[data-idkit-shadow-host]");
+  await host.locator("[data-test-id='qr-code']").first().waitFor();
+  await page.evaluate(() => {
+    globalThis.standaloneWidget.close();
+    globalThis.standaloneWidget.close();
+  });
+  await host.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => globalThis.closedWidgets), 1);
+
+  await page.evaluate(() => globalThis.openStandalone(true));
+  const link = host.locator('.idkit-deeplink-btn[href*="&c="]');
+  await link.waitFor({ state: "attached" });
+  assert.match(
+    await link.getAttribute("href"),
+    /&c=[A-Z0-9]{6}&a=app_staging_test$/,
+  );
+  await page.evaluate(() => {
+    globalThis.standaloneWidget.updateOnClose(() => {
+      globalThis.updatedWidgetClosed = true;
+    });
+  });
+  await host.getByRole("button", { name: "Close" }).click();
+  await host.waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => globalThis.closedWidgets), 1);
+  assert.equal(await page.evaluate(() => globalThis.updatedWidgetClosed), true);
+  console.log(
+    "Chromium: packed standalone widget request, invite, update and close PASS",
   );
 } finally {
   await browser?.close();
