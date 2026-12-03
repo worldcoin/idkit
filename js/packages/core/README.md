@@ -49,7 +49,6 @@ script-tag build use the browser's native `URL`. The Node.js, React Native,
 Expo, and portable entries share a bundled WHATWG parser.
 `@worldcoin/idkit-server` provides the signing helpers. See the
 [development commands](../../../README.md#javascript-development) for compatibility checks.
-Build sizes and runtime measurements are in the [bundle performance notes](../../BUNDLE-PERFORMANCE.md).
 
 ### Custom bridge URLs
 
