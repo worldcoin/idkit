@@ -20,6 +20,41 @@ npm install @worldcoin/idkit
 React is a peer dependency. Install React DOM when using the web widgets; it is
 optional for applications that only import `@worldcoin/idkit/hooks`.
 
+## Standalone browser widgets
+
+Import `@worldcoin/idkit/standalone` in pages that use plain DOM APIs. The
+standalone entry bundles Preact and uses the same widget components as the
+React entry.
+
+```ts
+import {
+  any,
+  CredentialRequest,
+  openRequest,
+} from "@worldcoin/idkit/standalone";
+
+const widget = openRequest({
+  app_id: "app_xxxxx",
+  action: "my-action",
+  rp_context: rpContext, // supplied by your backend
+  allow_legacy_proofs: false,
+  constraints: any(CredentialRequest("proof_of_human")),
+  async handleVerify(result) {
+    await verifyOnBackend(result);
+  },
+  onSuccess(result) {
+    showSuccess(result);
+  },
+});
+```
+
+Use `openInviteCodeRequest(options)` for an invite-code flow and
+`openSession(options)` for a session proof. Each accepts the corresponding
+React widget options with an optional `onClose` callback in place of
+`open` and `onOpenChange`. The returned handle supports `close()` and
+`update(options)`. Use `update` to supply a fresh server-signed challenge
+for a retry while the dialog is open.
+
 ## Basic usage
 
 ```tsx

@@ -3,6 +3,9 @@
   "version": "4.6.0",
   "description": "React SDK for World ID built on @worldcoin/idkit-core",
   "type": "module",
+  "sideEffects": [
+    "./dist/expo.*"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -11,6 +14,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./standalone": {
+      "types": "./dist/standalone.d.ts",
+      "import": "./dist/standalone.js",
+      "require": "./dist/standalone.cjs"
     },
     "./signing": {
       "types": "./dist/signing.d.ts",
@@ -45,6 +53,9 @@
   },
   "typesVersions": {
     "*": {
+      "standalone": [
+        "./dist/standalone.d.ts"
+      ],
       "signing": [
         "./dist/signing.d.ts"
       ],
@@ -96,18 +107,20 @@
   },
   "dependencies": {
     "@worldcoin/idkit-core": "workspace:*",
-    "qrcode": "^1.5.4"
+    "lean-qr": "2.7.4"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
-    "@types/qrcode": "^1.5.5",
+    "@types/node": "^20.19.30",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@zxing/library": "0.21.3",
     "happy-dom": "20.0.0",
     "postcss": "8.5.6",
     "postcss-import": "16.1.1",
+    "preact": "11.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tsup": "^8.5.1",
@@ -115,6 +128,9 @@
     "vitest": "^4.0.18"
   },
   "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
     "react-dom": {
       "optional": true
     },

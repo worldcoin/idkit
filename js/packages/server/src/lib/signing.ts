@@ -5,10 +5,6 @@ import { sha256 } from "@noble/hashes/sha2";
 import { sign, etc } from "@noble/secp256k1";
 import { isServerEnvironment } from "./platform";
 
-// Configure @noble/secp256k1 with synchronous HMAC-SHA256 from @noble/hashes
-etc.hmacSha256Sync = (key: Uint8Array, ...msgs: Uint8Array[]) =>
-  hmac(sha256, key, etc.concatBytes(...msgs));
-
 const DEFAULT_TTL_SEC = 300;
 const RP_SIGNATURE_MSG_VERSION = 0x01;
 // Prefix for Ethereum signed messages as per EIP-191: "\x19Ethereum Signed Message:\n" + message.length
@@ -166,6 +162,9 @@ export function signRequestWithEntropy(
   const msgHash = hashEthereumMessage(message);
 
   // 5. Sign with recoverable signature
+  // Defer secp256k1 configuration so client bundles can drop the signer.
+  etc.hmacSha256Sync = (key: Uint8Array, ...msgs: Uint8Array[]) =>
+    hmac(sha256, key, etc.concatBytes(...msgs));
   const recSig = sign(msgHash, privKey);
   const compact = recSig.toCompactRawBytes(); // 64 bytes: r(32) || s(32)
 

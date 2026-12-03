@@ -3,6 +3,11 @@
   "version": "4.6.0",
   "description": "Portable TypeScript SDK for World ID",
   "type": "module",
+  "sideEffects": [
+    "./dist/node.*",
+    "./dist/expo.*",
+    "./dist/idkit.global.js"
+  ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -19,8 +24,17 @@
         "import": "./dist/node.js",
         "require": "./dist/node.cjs"
       },
+      "browser": {
+        "import": "./dist/browser-client.js",
+        "require": "./dist/browser-client.cjs"
+      },
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
+    },
+    "./browser": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/browser-client.js",
+      "require": "./dist/browser-client.cjs"
     },
     "./signing": {
       "types": "./dist/signing.d.ts",
@@ -50,6 +64,9 @@
   },
   "typesVersions": {
     "*": {
+      "browser": [
+        "./dist/index.d.ts"
+      ],
       "signing": [
         "./dist/signing.d.ts"
       ],
@@ -97,9 +114,7 @@
     "@noble/ciphers": "1.3.0",
     "@noble/hashes": "^1.7.2",
     "@scure/base": "1.2.6",
-    "@stablelib/utf8": "1.0.2",
-    "@worldcoin/idkit-server": "workspace:*",
-    "whatwg-url": "14.2.0"
+    "@worldcoin/idkit-server": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.19.30",
@@ -108,7 +123,8 @@
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vitest": "^4.0.18",
-    "expo-crypto": "57.0.3"
+    "expo-crypto": "57.0.3",
+    "whatwg-url": "14.2.0"
   },
   "peerDependencies": {
     "expo-crypto": "^57.0.3"
