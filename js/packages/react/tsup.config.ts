@@ -1,5 +1,12 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { defineConfig, type Options } from "tsup";
+
+const preactLicense = join(
+  dirname(createRequire(import.meta.url).resolve("preact/package.json")),
+  "LICENSE",
+);
 
 const common: Options = {
   format: ["esm", "cjs"],
@@ -37,7 +44,7 @@ export default defineConfig((options) => [
     clean: options.watch ? false : ["standalone.*"],
     platform: "browser",
     banner: {
-      js: `/*! Preact\n${readFileSync("node_modules/preact/LICENSE", "utf8")}*/`,
+      js: `/*! Preact\n${readFileSync(preactLicense, "utf8")}*/`,
     },
     noExternal: [/^(react|react-dom|preact)(\/|$)/, /^@worldcoin\/idkit-core$/],
     esbuildPlugins: [
