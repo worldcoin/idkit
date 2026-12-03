@@ -50,7 +50,9 @@ Developer Portal's `/api/v4/verify` endpoint. The portal then accepts Selfie
 Check 4.0 proofs without a World App integrity bundle, such as proofs from the
 web authenticator, and their `sybil_score` is not attested. A bundle that is
 present is still verified. The setting is preserved in shared configuration
-links.
+links. The example lets the browser choose this for testing; a production
+relying party should set it from its own server configuration, not from user
+input.
 
 The `/arena` route includes grouped mobile implementation test cases for
 World ID 3.0 presets, World ID 4.0 constraints, migration fallback behavior,
