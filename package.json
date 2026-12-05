@@ -4,11 +4,11 @@
   "private": true,
   "description": "IDKit - World ID SDK with Rust and portable TypeScript implementations",
   "devDependencies": {
-    "@babel/core": "^7.29.7",
-    "@babel/plugin-transform-block-scoping": "^7.29.7",
-    "@babel/plugin-transform-classes": "^7.29.7",
-    "prettier": "^3.8.1",
-    "yaml": "2.8.1"
+    "@babel/core": "^8.1.2",
+    "@babel/plugin-transform-block-scoping": "^8.0.10",
+    "@babel/plugin-transform-classes": "^8.1.0",
+    "prettier": "^3.10.1",
+    "yaml": "2.9.1"
   },
   "pnpm": {
     "overrides": {

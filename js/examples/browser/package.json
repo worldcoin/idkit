@@ -11,13 +11,13 @@
   },
   "dependencies": {
     "@worldcoin/idkit-core": "workspace:*",
-    "dotenv": "^16.4.5",
-    "express": "^5.1.0"
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.2",
-    "concurrently": "^9.1.2",
-    "tsx": "^4.19.4",
-    "vite": "^7.3.1"
+    "concurrently": "^10.0.7",
+    "tsx": "^4.23.15",
+    "vite": "^8.3.8"
   }
 }

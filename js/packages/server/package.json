@@ -54,15 +54,15 @@
     "node": ">=18"
   },
   "dependencies": {
-    "@noble/hashes": "^1.7.2",
-    "@noble/secp256k1": "^2.2.3"
+    "@noble/hashes": "^2.4.0",
+    "@noble/secp256k1": "^3.2.0"
   },
   "devDependencies": {
-    "@types/node": "^20.19.30",
-    "@vitest/coverage-v8": "^4.0.18",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.0",
     "tsup": "^8.5.1",
-    "typescript": "^5.9.3",
-    "vitest": "^4.0.18"
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
   },
   "typesVersions": {
     "*": {
