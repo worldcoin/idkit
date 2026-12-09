@@ -302,6 +302,16 @@ const responses = {
     user_presence_completed: true,
   },
   legacy,
+  legacyProveKit: {
+    ...legacy,
+    provekit_proof: { narg_string: "AQID", hints: "BAU=" },
+  },
+  legacyNullProveKit: { ...legacy, provekit_proof: null },
+  legacyInvalidProveKit: {
+    ...legacy,
+    provekit_proof: { narg_string: 1, hints: "" },
+  },
+  legacyIncompleteProveKit: { ...legacy, provekit_proof: { hints: "" } },
   multiLegacy: {
     legacy_responses: [legacy, { ...legacy, verification_level: "face" }],
     integrity_bundle: integrity,

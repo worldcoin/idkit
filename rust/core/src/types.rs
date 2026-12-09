@@ -558,6 +558,19 @@ pub enum DocumentType {
     Mnc,
 }
 
+/// A `ProveKit` proof of the World ID 3.0 Semaphore statement, sent alongside the Groth16 proof.
+///
+/// The fields are the JSON form of `semaphore_rs::provekit::Proof`, so verifiers deserialize this
+/// object unchanged.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct ProveKitProof {
+    /// The proof transcript (base64)
+    pub narg_string: String,
+    /// The prover hints (base64)
+    pub hints: String,
+}
+
 /// Legacy bridge response (protocol v1 / World ID v3)
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
@@ -573,6 +586,10 @@ pub struct BridgeResponseV1 {
 
     /// The verification level used to generate the proof
     pub verification_level: VerificationLevel,
+
+    /// The `ProveKit` proof of the same statement, from World App versions that send one
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provekit_proof: Option<ProveKitProof>,
 }
 
 /// For context android still sends `credential_type` in the response
@@ -592,6 +609,7 @@ impl<'de> Deserialize<'de> for BridgeResponseV1 {
             nullifier_hash: String,
             verification_level: Option<VerificationLevel>,
             credential_type: Option<VerificationLevel>,
+            provekit_proof: Option<ProveKitProof>,
         }
 
         let helper = Helper::deserialize(deserializer)?;
@@ -607,6 +625,7 @@ impl<'de> Deserialize<'de> for BridgeResponseV1 {
             merkle_root: helper.merkle_root,
             nullifier_hash: helper.nullifier_hash,
             verification_level,
+            provekit_proof: helper.provekit_proof,
         })
     }
 }
@@ -750,6 +769,9 @@ pub enum ResponseItem {
         merkle_root: String,
         /// Nullifier (hex string)
         nullifier: String,
+        /// `ProveKit` proof of the same statement, if World App sent one
+        #[serde(skip_serializing_if = "Option::is_none")]
+        provekit_proof: Option<ProveKitProof>,
     },
 }
 
@@ -1473,6 +1495,7 @@ mod tests {
             proof: "0xproof".to_string(),
             merkle_root: "0xroot".to_string(),
             nullifier: "0xnullifier".to_string(),
+            provekit_proof: None,
         }];
 
         let result = IDKitResult::new(

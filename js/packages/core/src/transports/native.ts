@@ -563,6 +563,9 @@ function nativeResultToIDKitResult(
           proof: v.proof,
           merkle_root: v.merkle_root,
           nullifier: v.nullifier_hash,
+          ...(v.provekit_proof == null
+            ? {}
+            : { provekit_proof: v.provekit_proof }),
         };
       }),
       ...(config.require_user_presence === true
@@ -595,6 +598,9 @@ function nativeResultToIDKitResult(
         proof: p.proof,
         merkle_root: p.merkle_root,
         nullifier: p.nullifier_hash,
+        ...(p.provekit_proof == null
+          ? {}
+          : { provekit_proof: p.provekit_proof }),
       },
     ],
     ...(config.require_user_presence === true

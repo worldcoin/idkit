@@ -41,7 +41,8 @@ pub use nullifier::Nullifier;
 pub use preset::Preset;
 pub use types::{
     AppId, BridgeResponseV1, BridgeUrl, CredentialRequest, CredentialType, IDKitResult,
-    IntegrityBundle, IntegritySignatureFormat, ResponseItem, RpContext, Signal, VerificationLevel,
+    IntegrityBundle, IntegritySignatureFormat, ProveKitProof, ResponseItem, RpContext, Signal,
+    VerificationLevel,
 };
 
 // UniFFI scaffolding for core types

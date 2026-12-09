@@ -281,6 +281,41 @@ describe("native transport request lifecycle", () => {
     }
   });
 
+  it("passes the ProveKit proof through on legacy single and multi responses", async () => {
+    const provekit_proof = { narg_string: "AQID", hints: "BAU=" };
+    const legacyItem = {
+      verification_level: "orb",
+      proof: "0x01",
+      merkle_root: "0x02",
+      nullifier_hash: "0x03",
+    };
+    for (const response of [
+      { ...legacyItem, provekit_proof },
+      { verifications: [{ ...legacyItem, provekit_proof }, legacyItem] },
+    ]) {
+      const req = createNativeRequest({}, baseConfig, {}, "");
+      activeRequest = req;
+      const completionPromise = req.pollUntilCompletion({ timeout: 1000 });
+
+      miniKitHandlers["miniapp-verify-action"]?.({
+        status: "success",
+        protocol_version: "3.0",
+        ...response,
+      });
+
+      const completion = await completionPromise;
+      expect(completion.success).toBe(true);
+      if (completion.success) {
+        expect(completion.result.responses[0]).toMatchObject({
+          provekit_proof,
+        });
+        expect(completion.result.responses[1] ?? {}).not.toHaveProperty(
+          "provekit_proof",
+        );
+      }
+    }
+  });
+
   it("normalizes legacy single face responses and prefers the selfie signal hash", async () => {
     const signalHashes = {
       selfie: hashSignal("selfie-signal"),
