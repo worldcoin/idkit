@@ -4,7 +4,7 @@
   "provider_account_id": "60940476",
   "repo_id": "1085362063",
   "workers": {
-    "idkit-example": {
+    "idkit": {
       "production_branch": "main",
       "root_directory": ".",
       "path_includes": [

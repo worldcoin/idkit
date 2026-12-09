@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cloudflare-example-build-${{ github.event.pull_request.number }}
+  group: idkit-cloudflare-build-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
