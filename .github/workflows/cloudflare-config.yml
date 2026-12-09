@@ -75,6 +75,7 @@ jobs:
       group: arc-public-large-amd64-runner
     steps:
       - name: Sync runtime secrets
+        if: github.event_name == 'push' || inputs.mode == 'plan-and-apply'
         uses: worldcoin/gh-actions-public/cf-worker-config@ddc98819e4f0b1d83ae632107b0e7d04059e53fa
         with:
           worker: idkit
