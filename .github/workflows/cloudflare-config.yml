@@ -57,13 +57,22 @@ jobs:
             (.workers.idkit.deploy_command | nonempty_string) and
             (.workers.idkit.preview.enabled | type == "boolean") and
             (if .workers.idkit.preview.enabled then
-              (.workers.idkit.preview.command | nonempty_string) and
-              (.workers.idkit.preview.branch_includes // ["*"] | branch_filter) and
-              (.workers.idkit.preview.branch_excludes // [] |
-                type == "array" and all(.[]; branch_pattern)) and
-              (.workers.idkit.preview.build_vars // {} | string_map) and
-              (.workers.idkit.preview.build_secrets // [] |
-                type == "array" and all(.[]; nonempty_string))
+              (.workers.idkit.preview |
+                (.command | nonempty_string) and
+                (if has("branch_includes") then
+                  (.branch_includes | branch_filter)
+                else true end) and
+                (if has("branch_excludes") then
+                  (.branch_excludes |
+                    type == "array" and all(.[]; branch_pattern))
+                else true end) and
+                (if has("build_vars") then
+                  (.build_vars | string_map)
+                else true end) and
+                (if has("build_secrets") then
+                  (.build_secrets |
+                    type == "array" and all(.[]; nonempty_string))
+                else true end))
             else true end) and
             (.workers.idkit.build_vars | string_map) and
             (.workers.idkit.runtime_secrets | string_array)
