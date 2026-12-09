@@ -51,8 +51,10 @@ jobs:
             (.workers.idkit.build_command | nonempty_string) and
             (.workers.idkit.deploy_command | nonempty_string) and
             (.workers.idkit.preview.enabled | type == "boolean") and
-            (.workers.idkit.preview.command | nonempty_string) and
-            (.workers.idkit.preview.branch_includes | string_array) and
+            (if .workers.idkit.preview.enabled then
+              (.workers.idkit.preview.command | nonempty_string) and
+              (.workers.idkit.preview.branch_includes | string_array)
+            else true end) and
             (.workers.idkit.build_vars | type == "object") and
             (.workers.idkit.runtime_secrets | string_array)
           ' cf-worker-config.json
