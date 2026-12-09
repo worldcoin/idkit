@@ -3719,7 +3719,7 @@ mod tests {
     }
 
     #[test]
-    fn test_legacy_response_passes_provekit_proof_through() {
+    fn test_v3_response_passes_provekit_proof_through() {
         let provekit_proof = serde_json::json!({"narg_string": "AQID", "hints": "BAU="});
         let mut payload = serde_json::json!({
             "proof": "proof",

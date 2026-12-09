@@ -281,17 +281,17 @@ describe("native transport request lifecycle", () => {
     }
   });
 
-  it("passes the ProveKit proof through on legacy single and multi responses", async () => {
+  it("passes the ProveKit proof through on World ID 3.0 single and multi responses", async () => {
     const provekit_proof = { narg_string: "AQID", hints: "BAU=" };
-    const legacyItem = {
+    const v3Item = {
       verification_level: "orb",
       proof: "0x01",
       merkle_root: "0x02",
       nullifier_hash: "0x03",
     };
     for (const response of [
-      { ...legacyItem, provekit_proof },
-      { verifications: [{ ...legacyItem, provekit_proof }, legacyItem] },
+      { ...v3Item, provekit_proof },
+      { verifications: [{ ...v3Item, provekit_proof }, v3Item] },
     ]) {
       const req = createNativeRequest({}, baseConfig, {}, "");
       activeRequest = req;
