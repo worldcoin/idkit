@@ -33,7 +33,29 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           persist-credentials: false
-      - run: jq -e '.workers.idkit | type == "object"' cf-worker-config.json
+      - name: Validate configuration
+        run: |
+          jq -e '
+            def nonempty_string: type == "string" and length > 0;
+            def string_array:
+              type == "array" and length > 0 and all(.[]; nonempty_string);
+
+            (.account_id | nonempty_string) and
+            (.repo | nonempty_string) and
+            (.provider_account_id | nonempty_string) and
+            (.repo_id | nonempty_string) and
+            (.workers.idkit | type == "object") and
+            (.workers.idkit.production_branch | nonempty_string) and
+            (.workers.idkit.root_directory | nonempty_string) and
+            (.workers.idkit.path_includes | string_array) and
+            (.workers.idkit.build_command | nonempty_string) and
+            (.workers.idkit.deploy_command | nonempty_string) and
+            (.workers.idkit.preview.enabled | type == "boolean") and
+            (.workers.idkit.preview.command | nonempty_string) and
+            (.workers.idkit.preview.branch_includes | string_array) and
+            (.workers.idkit.build_vars | type == "object") and
+            (.workers.idkit.runtime_secrets | string_array)
+          ' cf-worker-config.json
 
   configure:
     needs: validate
