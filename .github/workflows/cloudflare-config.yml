@@ -40,42 +40,31 @@ jobs:
             def string_array:
               type == "array" and length > 0 and all(.[]; nonempty_string);
             def string_map: type == "object" and all(.[]; type == "string");
-            def branch_pattern:
-              nonempty_string and (. == "*" or (contains("*") | not));
-            def branch_filter:
-              type == "array" and length > 0 and all(.[]; branch_pattern);
+            def exact_keys($expected):
+              type == "object" and ((keys | sort) == ($expected | sort));
 
+            exact_keys([
+              "account_id", "repo", "provider_account_id", "repo_id", "workers"
+            ]) and
             (.account_id | nonempty_string) and
             (.repo | nonempty_string) and
             (.provider_account_id | nonempty_string) and
             (.repo_id | nonempty_string) and
-            (.workers.idkit | type == "object") and
-            (.workers.idkit.production_branch | nonempty_string) and
-            (.workers.idkit.root_directory | nonempty_string) and
-            (.workers.idkit.path_includes | string_array) and
-            (.workers.idkit.build_command | nonempty_string) and
-            (.workers.idkit.deploy_command | nonempty_string) and
-            (.workers.idkit.preview.enabled | type == "boolean") and
-            (if .workers.idkit.preview.enabled then
-              (.workers.idkit.preview |
-                (.command | nonempty_string) and
-                (if has("branch_includes") then
-                  (.branch_includes | branch_filter)
-                else true end) and
-                (if has("branch_excludes") then
-                  (.branch_excludes |
-                    type == "array" and all(.[]; branch_pattern))
-                else true end) and
-                (if has("build_vars") then
-                  (.build_vars | string_map)
-                else true end) and
-                (if has("build_secrets") then
-                  (.build_secrets |
-                    type == "array" and all(.[]; nonempty_string))
-                else true end))
-            else true end) and
-            (.workers.idkit.build_vars | string_map) and
-            (.workers.idkit.runtime_secrets | string_array)
+            (.workers | exact_keys(["idkit"])) and
+            (.workers.idkit |
+              exact_keys([
+                "production_branch", "root_directory", "path_includes",
+                "build_command", "deploy_command", "preview", "build_vars",
+                "runtime_secrets"
+              ]) and
+              (.production_branch | nonempty_string) and
+              (.root_directory | nonempty_string) and
+              (.path_includes | string_array) and
+              (.build_command | nonempty_string) and
+              (.deploy_command | nonempty_string) and
+              (.preview | exact_keys(["enabled"]) and (.enabled == false)) and
+              (.build_vars | string_map) and
+              (.runtime_secrets | string_array))
           ' cf-worker-config.json
 
   configure:
@@ -85,7 +74,18 @@ jobs:
     runs-on:
       group: arc-public-large-amd64-runner
     steps:
-      - uses: worldcoin/gh-actions-public/cf-worker-config@ddc98819e4f0b1d83ae632107b0e7d04059e53fa
+      - name: Sync runtime secrets
+        uses: worldcoin/gh-actions-public/cf-worker-config@ddc98819e4f0b1d83ae632107b0e7d04059e53fa
+        with:
+          worker: idkit
+          config: cf-worker-config.json
+          mode: sync-runtime-secrets
+          cf_worker_config_ref: 64e8fb2bf907b7628465e21287cd1c53f1f5de32
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RP_SIGNING_KEY: ${{ secrets.RP_SIGNING_KEY }}
+      - name: Reconcile build configuration
+        uses: worldcoin/gh-actions-public/cf-worker-config@ddc98819e4f0b1d83ae632107b0e7d04059e53fa
         with:
           worker: idkit
           config: cf-worker-config.json
