@@ -39,6 +39,11 @@ jobs:
             def nonempty_string: type == "string" and length > 0;
             def string_array:
               type == "array" and length > 0 and all(.[]; nonempty_string);
+            def string_map: type == "object" and all(.[]; type == "string");
+            def branch_pattern:
+              nonempty_string and (. == "*" or (contains("*") | not));
+            def branch_filter:
+              type == "array" and length > 0 and all(.[]; branch_pattern);
 
             (.account_id | nonempty_string) and
             (.repo | nonempty_string) and
@@ -53,9 +58,14 @@ jobs:
             (.workers.idkit.preview.enabled | type == "boolean") and
             (if .workers.idkit.preview.enabled then
               (.workers.idkit.preview.command | nonempty_string) and
-              (.workers.idkit.preview.branch_includes | string_array)
+              (.workers.idkit.preview.branch_includes // ["*"] | branch_filter) and
+              (.workers.idkit.preview.branch_excludes // [] |
+                type == "array" and all(.[]; branch_pattern)) and
+              (.workers.idkit.preview.build_vars // {} | string_map) and
+              (.workers.idkit.preview.build_secrets // [] |
+                type == "array" and all(.[]; nonempty_string))
             else true end) and
-            (.workers.idkit.build_vars | type == "object") and
+            (.workers.idkit.build_vars | string_map) and
             (.workers.idkit.runtime_secrets | string_array)
           ' cf-worker-config.json
 
