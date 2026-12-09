@@ -8,12 +8,12 @@
     "@babel/plugin-transform-block-scoping": "^7.29.7",
     "@babel/plugin-transform-classes": "^7.29.7",
     "prettier": "^3.8.1",
-    "yaml": "2.8.1"
+    "yaml": "2.9.1"
   },
   "pnpm": {
     "overrides": {
-      "happy-dom": ">=20.0.0",
-      "tsup@8.5.1>source-map": "npm:source-map-js@1.2.1"
+      "tsup@8.5.1>source-map": "npm:source-map-js@1.3.0",
+      "esbuild": "0.28.1"
     },
     "patchedDependencies": {
       "tsup@8.5.1": "patches/tsup@8.5.1.patch"
@@ -30,7 +30,8 @@
     "test:packages": "node scripts/test-packages.mjs",
     "test:portable": "node scripts/test-portable.mjs",
     "audit:dependencies": "node scripts/audit-dependencies.mjs",
-    "test:tooling": "node --test scripts/test-source-maps.mjs"
+    "test:tooling": "node --test scripts/test-source-maps.mjs",
+    "audit:security": "pnpm audit --audit-level=low && pnpm --dir js/examples/nextjs audit --audit-level=low && pnpm --dir tools/runtime audit --audit-level=low"
   },
   "keywords": [
     "worldcoin",

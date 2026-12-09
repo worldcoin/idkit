@@ -15,20 +15,22 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Read rust-toolchain
         id: rust-version
-        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> $GITHUB_OUTPUT
+        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
           components: rustfmt,clippy
 
       - name: Cache dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 https://github.com/Swatinem/rust-cache/releases/tag/v2.9.3
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -49,12 +51,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 https://github.com/actions/setup-go/releases/tag/v7.1.0
         with:
-          go-version-file: go/idkit/go.mod
+          go-version: "1.27.4"
 
       - name: Check formatting
         working-directory: go/idkit
@@ -76,24 +80,26 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 https://github.com/actions/setup-go/releases/tag/v7.1.0
         with:
-          go-version-file: go/idkit/go.mod
+          go-version: "1.27.4"
 
       - name: Read rust-toolchain
         id: rust-version
-        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> $GITHUB_OUTPUT
+        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
       - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 https://github.com/Swatinem/rust-cache/releases/tag/v2.9.3
 
       - name: Build rp-sign-vectors binary
         run: cargo build --release -p idkit-core --bin rp-sign-vectors --features rp-signature
@@ -125,7 +131,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set Xcode developer directory
         run: |
@@ -135,19 +143,19 @@ jobs:
 
       - name: Read rust-toolchain
         id: rust-version
-        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> $GITHUB_OUTPUT
+        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
       - name: Cache dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 https://github.com/Swatinem/rust-cache/releases/tag/v2.9.3
 
       - name: Restore Swift .build cache
         id: restore-swift-build
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 https://github.com/actions/cache/releases/tag/v6.1.0
         with:
           path: swift/.build
           restore-keys: "swiftpm-build-${{ runner.os }}-${{ matrix.xcode }}-"
@@ -174,12 +182,12 @@ jobs:
             -scheme IDKitSampleApp 2>&1)
           echo "$DESTINATIONS"
           if echo "$DESTINATIONS" | grep -Eq 'iOS [0-9.]+ is not installed'; then
-            echo "has_destinations=false" >> $GITHUB_OUTPUT
+            echo "has_destinations=false" >> "$GITHUB_OUTPUT"
             echo "Required iOS platform is not installed — downloading it"
           elif echo "$DESTINATIONS" | grep -q "platform:iOS Simulator"; then
-            echo "has_destinations=true" >> $GITHUB_OUTPUT
+            echo "has_destinations=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_destinations=false" >> $GITHUB_OUTPUT
+            echo "has_destinations=false" >> "$GITHUB_OUTPUT"
             echo "No iOS Simulator destination is available — downloading the platform"
           fi
 
@@ -209,7 +217,7 @@ jobs:
 
       - name: Cache Swift .build
         if: steps.restore-swift-build.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0 https://github.com/actions/cache/releases/tag/v6.1.0
         with:
           path: swift/.build
           key: "swiftpm-build-${{ runner.os }}-${{ matrix.xcode }}-${{ hashFiles('**/Package.swift', '**/Package.resolved') }}"
@@ -221,15 +229,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0 https://github.com/actions/setup-node/releases/tag/v7.1.0
         with:
           node-version: "22.23.4"
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 https://github.com/pnpm/action-setup/releases/tag/v6.1.1
         with:
           version: 9.15.4
 
@@ -253,7 +263,7 @@ jobs:
 
   js-conformance:
     name: JavaScript and Rust compatibility
-    uses: ./.github/workflows/js-conformance.yml
+    uses: ./.github/workflows/js-conformance.yml # zizmor: ignore[self-repository] -- actionlint requires ./ syntax.
 
   kotlin-bindings:
     name: Kotlin Bindings - Build (multi-ABI)
@@ -262,7 +272,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 https://github.com/actions/checkout/releases/tag/v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Free disk space
         run: |
@@ -278,21 +290,21 @@ jobs:
 
       - name: Read rust-toolchain
         id: rust-version
-        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> $GITHUB_OUTPUT
+        run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0 https://github.com/actions/setup-java/releases/tag/v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 https://github.com/Swatinem/rust-cache/releases/tag/v2.9.3
 
       - name: Install cross (for Android targets, if not cached)
         run: command -v cross || cargo install cross --git https://github.com/cross-rs/cross --locked
@@ -301,7 +313,7 @@ jobs:
         run: ./scripts/build-kotlin.sh
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4 https://github.com/android-actions/setup-android/releases/tag/v4.0.4
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 

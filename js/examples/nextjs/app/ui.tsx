@@ -48,16 +48,22 @@ import {
   normalizeMultiCredentials,
   type MultiCombinator,
 } from "./multi-constraints";
+import {
+  CONNECT_BASE_URL_MAX_LENGTH,
+  CONNECT_BASE_URL_PRESETS,
+  parseConnectBaseUrl,
+} from "./connect-base-url";
 
 setDebug(true);
 countries.registerLocale(enLocale);
 
 const APP_ID = process.env.NEXT_PUBLIC_APP_ID as `app_${string}` | undefined;
 const RP_ID = process.env.NEXT_PUBLIC_RP_ID;
-const STAGING_CONNECT_BASE_URL = "https://staging.world.org/verify";
 const STAGING_DEVPORTAL_BASE_URL = "https://staging-developer.worldcoin.org";
 const CONNECT_URL_OVERRIDE_TOOLTIP =
-  "Enable this to change the deeplink base URL to the staging verify endpoint. Useful when testing with a Staging iOS World App build that supports this override.";
+  "Base URL of the connector link and QR code, passed to IDKit as override_connect_base_url. " +
+  "Leave empty to use the default for the selected environment. " +
+  "Must be an https:// URL (http:// only for localhost or 127.0.0.1) without a query string.";
 const DEVPORTAL_URL_OVERRIDE_TOOLTIP =
   "Enable this to send proof verification requests to the staging Developer Portal instead of production.";
 const GENESIS_ISSUED_AT_MIN_TOOLTIP =
@@ -107,6 +113,7 @@ const DEFAULT_IDENTITY_ATTRIBUTES: IdentityAttributesConfig = {
 
 type SharedDemoState = {
   action: string;
+  connectBaseUrl: string;
   createSession: boolean;
   environment: "production" | "staging" | "sandbox";
   flowMode: FlowMode;
@@ -204,6 +211,7 @@ function cloneIdentityAttributes(
 function createDefaultSharedDemoState(): SharedDemoState {
   return {
     action: "test-action",
+    connectBaseUrl: "",
     createSession: false,
     environment: "production",
     flowMode: "request",
@@ -347,6 +355,14 @@ function normalizeSharedDemoState(value: unknown): SharedDemoState | null {
 
   const state: SharedDemoState = {
     action: coerceString(value.action, fallback.action, 200),
+    // An invalid value is kept so the page shows the validation error
+    // instead of silently falling back to the environment default. One
+    // character over the limit is enough to keep an over-long value invalid.
+    connectBaseUrl: coerceString(
+      value.connectBaseUrl,
+      fallback.connectBaseUrl,
+      CONNECT_BASE_URL_MAX_LENGTH + 1,
+    ),
     createSession: coerceBoolean(value.createSession, fallback.createSession),
     environment,
     flowMode,
@@ -725,6 +741,7 @@ export function DemoClient(): ReactElement {
   const [environment, setEnvironment] = useState<
     "production" | "staging" | "sandbox"
   >("production");
+  const [connectBaseUrl, setConnectBaseUrl] = useState("");
   const [isConnectUrlTooltipOpen, setIsConnectUrlTooltipOpen] = useState(false);
   const [useStagingDevPortalUrl, setUseStagingDevPortalUrl] = useState(false);
   const [isDevPortalUrlTooltipOpen, setIsDevPortalUrlTooltipOpen] =
@@ -923,6 +940,16 @@ export function DemoClient(): ReactElement {
       ? describeMultiConstraints(multiCombinator, multiCredentials)
       : V4_CREDENTIAL_TO_NAME[sessionCredentialType];
 
+  const connectBaseUrlResult = useMemo(
+    () => parseConnectBaseUrl(connectBaseUrl),
+    [connectBaseUrl],
+  );
+  const overrideConnectBaseUrl = connectBaseUrlResult.ok
+    ? connectBaseUrlResult.url
+    : undefined;
+  const connectBaseUrlError = connectBaseUrlResult.ok
+    ? null
+    : connectBaseUrlResult.error;
   const overrideDevPortalBaseUrl =
     (environment === "staging" || environment === "sandbox") &&
     useStagingDevPortalUrl
@@ -938,6 +965,7 @@ export function DemoClient(): ReactElement {
   const createSharedState = useCallback(
     (): SharedDemoState => ({
       action,
+      connectBaseUrl,
       createSession: shouldCreateSession,
       environment,
       flowMode,
@@ -958,6 +986,7 @@ export function DemoClient(): ReactElement {
     }),
     [
       action,
+      connectBaseUrl,
       environment,
       flowMode,
       genesisDate,
@@ -980,6 +1009,7 @@ export function DemoClient(): ReactElement {
 
   const applySharedState = useCallback((state: SharedDemoState) => {
     setAction(state.action);
+    setConnectBaseUrl(state.connectBaseUrl);
     setCreateSession(state.createSession);
     setEnvironment(state.environment);
     setFlowMode(state.flowMode);
@@ -1003,12 +1033,28 @@ export function DemoClient(): ReactElement {
     (credential: CredentialType, checked: boolean) => {
       setMultiCredentials((current) =>
         checked
-          ? MULTI_CREDENTIALS.filter(
-              (candidate) =>
-                candidate === credential || current.includes(candidate),
-            )
+          ? normalizeMultiCredentials([...current, credential], [])
           : current.filter((candidate) => candidate !== credential),
       );
+    },
+    [],
+  );
+
+  const moveMultiCredential = useCallback(
+    (credential: CredentialType, direction: -1 | 1) => {
+      setMultiCredentials((current) => {
+        const index = current.indexOf(credential);
+        const target = index + direction;
+        if (index < 0 || target < 0 || target >= current.length) {
+          return current;
+        }
+        const reordered = [...current];
+        [reordered[index], reordered[target]] = [
+          reordered[target],
+          reordered[index],
+        ];
+        return reordered;
+      });
     },
     [],
   );
@@ -1098,7 +1144,9 @@ export function DemoClient(): ReactElement {
     applySharedState(sharedState);
     setManualShareUrl(null);
     setShareStatus(null);
-    setIsConfigExpanded(false);
+    // A link that redirects the connector URL keeps the panel open, so the
+    // override is in plain sight before a verification starts.
+    setIsConfigExpanded(sharedState.connectBaseUrl.trim() !== "");
   }, [applySharedState]);
 
   const startWidgetFlow = useCallback(async () => {
@@ -1109,6 +1157,11 @@ export function DemoClient(): ReactElement {
     setWidgetIdkitResult(null);
     setWidgetSessionResult(null);
     setWasIdentityCheck(isIdentityCheck);
+
+    if (connectBaseUrlError) {
+      setIsConfigExpanded(true);
+      return;
+    }
 
     if (!canStartWidgetFlow) {
       setWidgetError(
@@ -1143,6 +1196,7 @@ export function DemoClient(): ReactElement {
   }, [
     action,
     canStartWidgetFlow,
+    connectBaseUrlError,
     flowMode,
     forceInvalidRpSignature,
     isIdentityCheck,
@@ -1297,6 +1351,90 @@ export function DemoClient(): ReactElement {
             <option value="sandbox">Sandbox</option>
           </select>
         </div>
+        <div className="config-row">
+          <label htmlFor="cfgConnectBaseUrl">Connect base URL</label>
+          <div
+            className="tooltip"
+            onMouseEnter={() => setIsConnectUrlTooltipOpen(true)}
+            onMouseLeave={() => setIsConnectUrlTooltipOpen(false)}
+          >
+            <button
+              type="button"
+              className="tooltip-trigger"
+              aria-label="Explain connect base URL"
+              aria-describedby={
+                isConnectUrlTooltipOpen ? "connect-base-url-tooltip" : undefined
+              }
+              aria-expanded={isConnectUrlTooltipOpen}
+              onFocus={() => setIsConnectUrlTooltipOpen(true)}
+              onBlur={() => setIsConnectUrlTooltipOpen(false)}
+              onClick={() => setIsConnectUrlTooltipOpen(true)}
+            >
+              ?
+            </button>
+            {isConnectUrlTooltipOpen && (
+              <span
+                id="connect-base-url-tooltip"
+                role="tooltip"
+                className="tooltip-content"
+              >
+                {CONNECT_URL_OVERRIDE_TOOLTIP}
+              </span>
+            )}
+          </div>
+          <input
+            type="text"
+            id="cfgConnectBaseUrl"
+            value={connectBaseUrl}
+            onChange={(e) => setConnectBaseUrl(e.target.value)}
+            placeholder="Default for environment"
+            spellCheck={false}
+            autoCapitalize="none"
+            autoCorrect="off"
+            aria-invalid={connectBaseUrlError != null}
+            aria-describedby={
+              connectBaseUrlError ? "connect-base-url-error" : undefined
+            }
+          />
+        </div>
+        <div className="config-row">
+          <label id="cfgConnectBasePresetsLabel">Connect base presets</label>
+          <div
+            className="checkbox-group"
+            role="group"
+            aria-labelledby="cfgConnectBasePresetsLabel"
+          >
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setConnectBaseUrl("")}
+            >
+              Environment default
+            </button>
+            {CONNECT_BASE_URL_PRESETS.map((preset) => (
+              <button
+                key={preset.url}
+                type="button"
+                className="secondary"
+                title={preset.url}
+                onClick={() => setConnectBaseUrl(preset.url)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {connectBaseUrlError && (
+          <div className="config-row">
+            <span
+              id="connect-base-url-error"
+              role="alert"
+              className="config-note config-error"
+            >
+              {connectBaseUrlError}
+            </span>
+          </div>
+        )}
         {!isSessionFlow && (
           <div className="config-row">
             <label htmlFor="cfgUseInviteCode">Use invite code</label>
@@ -1489,6 +1627,44 @@ export function DemoClient(): ReactElement {
                     ))}
                   </div>
                 </div>
+                {multiCredentials.length > 0 && (
+                  <div className="config-row config-row-top">
+                    <label id="cfgMultiOrderLabel">Credential order</label>
+                    <div className="credential-order">
+                      <ol aria-labelledby="cfgMultiOrderLabel">
+                        {multiCredentials.map((credential, index) => (
+                          <li key={credential}>
+                            <span>{MULTI_CREDENTIAL_TO_NAME[credential]}</span>
+                            <button
+                              type="button"
+                              className="secondary"
+                              aria-label={`Move ${MULTI_CREDENTIAL_TO_NAME[credential]} up`}
+                              disabled={index === 0}
+                              onClick={() =>
+                                moveMultiCredential(credential, -1)
+                              }
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              aria-label={`Move ${MULTI_CREDENTIAL_TO_NAME[credential]} down`}
+                              disabled={index === multiCredentials.length - 1}
+                              onClick={() => moveMultiCredential(credential, 1)}
+                            >
+                              ↓
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                      <span className="config-note">
+                        Use ↑ / ↓ to change the order in the request JSON. Newly
+                        selected credentials are added last.
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <div className="config-row config-row-top">
                   <label id="cfgMultiPreviewLabel">Constraints preview</label>
                   {multiConstraintsPreview ? (
@@ -1928,6 +2104,14 @@ export function DemoClient(): ReactElement {
       {isMultiCredential && !hasMultiCredentialSelection && (
         <p className="status">Select at least one credential.</p>
       )}
+      {connectBaseUrlError && !isConfigExpanded && (
+        <p className="status">Error: {connectBaseUrlError}</p>
+      )}
+      {overrideConnectBaseUrl && (
+        <p className="status">
+          Connector URL base overridden: <code>{overrideConnectBaseUrl}</code>
+        </p>
+      )}
       {widgetError && <p className="status">Error: {widgetError}</p>}
       {widgetDebugReportJson && (
         <details>
@@ -1973,6 +2157,7 @@ export function DemoClient(): ReactElement {
             }}
             onError={handleWidgetError}
             environment={environment}
+            override_connect_base_url={overrideConnectBaseUrl}
             return_to={effectiveReturnTo}
           />
         ) : (
@@ -1998,7 +2183,9 @@ export function DemoClient(): ReactElement {
             }}
             onError={handleWidgetError}
             environment={environment}
+            override_connect_base_url={overrideConnectBaseUrl}
             return_to={effectiveReturnTo}
+            showConnectorLink
           />
         ))}
 
@@ -2025,7 +2212,9 @@ export function DemoClient(): ReactElement {
           }}
           onError={handleWidgetError}
           environment={environment}
+          override_connect_base_url={overrideConnectBaseUrl}
           return_to={effectiveReturnTo}
+          showConnectorLink
         />
       )}
 
