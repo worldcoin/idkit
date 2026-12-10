@@ -326,7 +326,13 @@ fn full_response_shape(mut response: crate::ResponseItem) -> Result<Value, Failu
             proof: _,
             merkle_root: _,
             nullifier: _,
-        } => {}
+            provekit_proof,
+        } => {
+            *provekit_proof = Some(crate::ProveKitProof {
+                narg_string: "narg_string".to_string(),
+                hints: "hints".to_string(),
+            });
+        }
     }
     // Populating the typed vectors before serialization checks both the field
     // names and their element types; rewriting serialized JSON would hide drift.

@@ -259,6 +259,7 @@ impl BridgeResponseV1 {
             proof: self.proof,
             merkle_root: self.merkle_root,
             nullifier: self.nullifier_hash,
+            provekit_proof: self.provekit_proof,
         }
     }
 }
@@ -3702,6 +3703,7 @@ mod tests {
             merkle_root: "root".to_string(),
             nullifier_hash: "nullifier".to_string(),
             verification_level: VerificationLevel::Face,
+            provekit_proof: None,
         };
 
         let item = response.into_response_item("signal-hash".to_string());
@@ -3714,6 +3716,28 @@ mod tests {
                 ..
             } if identifier == "selfie" && signal_hash == "signal-hash"
         ));
+    }
+
+    #[test]
+    fn test_v3_response_passes_provekit_proof_through() {
+        let provekit_proof = serde_json::json!({"narg_string": "AQID", "hints": "BAU="});
+        let mut payload = serde_json::json!({
+            "proof": "proof",
+            "merkle_root": "root",
+            "nullifier_hash": "nullifier",
+            "verification_level": "orb",
+        });
+        let without: BridgeResponseV1 = serde_json::from_value(payload.clone()).unwrap();
+        let item = serde_json::to_value(without.into_response_item("signal".to_string())).unwrap();
+        assert!(item.get("provekit_proof").is_none());
+
+        payload["provekit_proof"] = provekit_proof.clone();
+        let with: BridgeResponseV1 = serde_json::from_value(payload.clone()).unwrap();
+        let item = serde_json::to_value(with.into_response_item("signal".to_string())).unwrap();
+        assert_eq!(item["provekit_proof"], provekit_proof);
+
+        payload["provekit_proof"] = serde_json::json!({"narg_string": 1, "hints": ""});
+        assert!(serde_json::from_value::<BridgeResponseV1>(payload).is_err());
     }
 
     #[test]

@@ -9,6 +9,7 @@ import type {
   ErrorReason,
   IntegrityBundle,
   ProofResponseToIDKitResultOptions,
+  ProveKitProof,
 } from "../types/protocol";
 import { fieldElement, sessionId, unsignedInteger } from "./validation";
 
@@ -382,6 +383,13 @@ interface LegacyItem {
   merkle_root: string;
   nullifier_hash: string;
   verification_level: string;
+  provekit_proof?: ProveKitProof;
+}
+function parseProveKitProof(value: unknown): ProveKitProof | undefined {
+  if (value == null) return undefined;
+  const proof = object(value);
+  assertUniqueJsonFields(proof, ["narg_string", "hints"]);
+  return { narg_string: string(proof.narg_string), hints: string(proof.hints) };
 }
 function parseLegacyItem(value: unknown): LegacyItem {
   const item = object(value);
@@ -391,6 +399,7 @@ function parseLegacyItem(value: unknown): LegacyItem {
     "nullifier_hash",
     "verification_level",
     "credential_type",
+    "provekit_proof",
   ]);
   const levels = ["orb", "face", "device", "document", "secure_document"];
   const verify = optionalString(item.verification_level);
@@ -403,11 +412,13 @@ function parseLegacyItem(value: unknown): LegacyItem {
     return unexpected();
   const level = verify ?? credential;
   if (level == null) return unexpected();
+  const provekit_proof = parseProveKitProof(item.provekit_proof);
   return {
     proof: string(item.proof),
     merkle_root: string(item.merkle_root),
     nullifier_hash: string(item.nullifier_hash),
     verification_level: level,
+    ...(provekit_proof == null ? {} : { provekit_proof }),
   };
 }
 function parseIntegrityBundle(value: unknown): IntegrityBundle | undefined {
@@ -590,6 +601,9 @@ export function bridgeResponseToResult(
         proof: item.proof,
         merkle_root: item.merkle_root,
         nullifier: item.nullifier_hash,
+        ...(item.provekit_proof == null
+          ? {}
+          : { provekit_proof: item.provekit_proof }),
       })),
       ...(normalized.user_presence_completed == null
         ? {}

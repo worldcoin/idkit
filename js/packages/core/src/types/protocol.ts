@@ -79,6 +79,16 @@ export interface ResponseItemV3 {
   merkle_root: string;
   /** Nullifier (hex) */
   nullifier: string;
+  /** ProveKit proof of the same statement, if World App sent one */
+  provekit_proof?: ProveKitProof;
+}
+
+/** ProveKit proof of the World ID 3.0 Semaphore statement (the JSON form of `semaphore_rs::provekit::Proof` from semaphore-rs 0.6.1) */
+export interface ProveKitProof {
+  /** Proof transcript (base64) */
+  narg_string: string;
+  /** Prover hints (base64) */
+  hints: string;
 }
 
 /** Non-Self Check session response item for World ID v4 session proofs */
