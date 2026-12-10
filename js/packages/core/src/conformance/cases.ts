@@ -497,6 +497,9 @@ for (const [name, payload] of Object.entries(responses)) {
 }
 for (const [name, bytes] of Object.entries({
   badUtf8: new Uint8Array([0x82, 0x80]),
+  overlongUtf8: new Uint8Array([0xc0, 0xaf]),
+  utf8Surrogate: new Uint8Array([0xed, 0xa0, 0x80]),
+  truncatedUtf8: new Uint8Array([0xf0, 0x9f, 0x8c]),
   loneSurrogate: encodeUtf8('{"error_code":"\\ud800"}'),
 })) {
   const iv = new Uint8Array(12).fill(9);
@@ -539,9 +542,18 @@ for (const url of [
   "custom://192.168.1.2/path",
   "https://%ff.example",
   "https://EXAMPLE.com:443",
+  "https://xn--bcher-kva.example",
+  "https://[2001:db8::1]:443",
+  "https://[2001::db8::1]",
+  "https://example.com.",
+  "HTTPS://example.com",
+  "https://user:pass@example.com",
+  "https://example.com/a/..",
+  "https://192.168.1.2",
 ]) {
-  for (const app_id of ["app_test", "app_staging_test"])
+  for (const app_id of ["app_test", "app_staging_test"]) {
     add(`bridge/boundary/${url}/${app_id}`, { op: "bridge_url", url, app_id });
+  }
 }
 for (const [name, return_to] of Object.entries({
   NEL: "\u0085callback://ok\u0085",

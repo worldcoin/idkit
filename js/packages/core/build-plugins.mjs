@@ -1,14 +1,15 @@
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 
-/** Keep configuration state shared by ESM, CommonJS and Node package entries. */
-export function sharedRuntimePlugin(runtimeModule) {
+/** Redirect an internal module at build time without changing public imports. */
+export function redirectCoreModule(source, target, external = false) {
+  const stem = basename(source, ".ts");
   return {
-    name: "idkit-shared-runtime",
+    name: `idkit-core-${stem}`,
     setup(build) {
-      build.onResolve({ filter: /\/runtime(?:\.ts)?$/ }, (args) => {
+      build.onResolve({ filter: new RegExp(`/${stem}(?:\\.ts)?$`) }, (args) => {
         const path = resolve(args.resolveDir, args.path);
-        if (path === runtimeModule || `${path}.ts` === runtimeModule)
-          return { path: "./runtime.cjs", external: true };
+        if (path === source || `${path}.ts` === source)
+          return { path: target, external };
       });
     },
   };
