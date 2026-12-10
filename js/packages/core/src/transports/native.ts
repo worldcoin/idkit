@@ -146,6 +146,12 @@ export function createNativeRequest(
   legacySignalHash: string,
   version: 1 | 2 = 2,
 ): IDKitRequest {
+  const requireUserPresence =
+    config.require_user_presence === true ||
+    (typeof compiledPayload === "object" &&
+      compiledPayload !== null &&
+      "require_user_presence" in compiledPayload &&
+      compiledPayload.require_user_presence === true);
   if (_activeNativeRequest?.isPending()) {
     if (
       _activeNativeRequest.bindsSession !==
@@ -153,6 +159,11 @@ export function createNativeRequest(
     ) {
       throw new Error(
         "Cannot change session binding while a native request is pending",
+      );
+    }
+    if (requireUserPresence && !_activeNativeRequest.requiresUserPresence) {
+      throw new Error(
+        "Cannot require user presence while a native request without it is pending",
       );
     }
     if (isDebug())
@@ -163,7 +174,7 @@ export function createNativeRequest(
   }
   const request = new NativeIDKitRequest(
     compiledPayload,
-    config,
+    { ...config, require_user_presence: requireUserPresence },
     signalHashes,
     legacySignalHash,
     version,
@@ -176,6 +187,7 @@ class NativeIDKitRequest implements IDKitRequest {
   readonly connectorURI: string = ""; // No QR needed in World App
   readonly requestId: string;
   readonly bindsSession: boolean;
+  readonly requiresUserPresence: boolean;
   private resultPromise: Promise<IDKitCompletionResult>;
   // Non-null once the request is done (success, error, cancel, or timeout).
   private completionResult: IDKitCompletionResult | null = null;
@@ -196,6 +208,7 @@ class NativeIDKitRequest implements IDKitRequest {
     config = normalizeBuilderConfig(config);
     this.bindsSession =
       config.type === "request" && config.session_id === "create";
+    this.requiresUserPresence = config.require_user_presence === true;
     this.requestId = randomRequestId();
     this.requestPayload = compiledPayload;
     this.responsePayload = undefined;

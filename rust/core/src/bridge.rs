@@ -2186,6 +2186,7 @@ impl IDKitConfig {
             });
         }
 
+        let is_selfie_check = matches!(preset, Preset::SelfieCheck { .. });
         let bridge_params = preset.into_bridge_params();
 
         // Default to Device so existing World App versions can still parse
@@ -2228,7 +2229,8 @@ impl IDKitConfig {
                     legacy_signal: bridge_params.legacy_signal.unwrap_or_default(),
                     bridge_url,
                     allow_legacy_proofs,
-                    require_user_presence: config.require_user_presence.unwrap_or(false),
+                    require_user_presence: is_selfie_check
+                        || config.require_user_presence.unwrap_or(false),
                     override_connect_base_url: config.override_connect_base_url.clone(),
                     return_to: config.return_to.clone(),
                     environment: config.environment,
@@ -4216,6 +4218,15 @@ mod tests {
         assert!(!params.require_user_presence);
         assert_eq!(params.package_name.as_str(), "idkit_test");
         assert_eq!(params.package_version.as_str(), "1.0.0");
+
+        config.require_user_presence = Some(false);
+        let builder = IDKitBuilder::from_request(config.clone());
+        assert!(
+            builder
+                .bridge_request_payload_from_preset(Preset::selfie_check(None))
+                .unwrap()
+                .require_user_presence
+        );
 
         for (session_id, allow_legacy_proofs, preset) in [
             ("existing-session", false, Preset::proof_of_human(None)),

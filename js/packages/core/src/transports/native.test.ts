@@ -225,13 +225,18 @@ describe("native transport request lifecycle", () => {
     }
   });
 
-  it("fails when user presence is required but not completed", async () => {
-    const req = createNativeRequest(
-      { payload: 1 },
-      { ...baseConfig, require_user_presence: true },
-      {},
-      "",
-    );
+  it("fails when the compiled request requires presence but it was not completed", async () => {
+    activeRequest = createNativeRequest({}, baseConfig, {}, "");
+    const requirePresence = () =>
+      createNativeRequest(
+        { require_user_presence: true },
+        { ...baseConfig, require_user_presence: false },
+        {},
+        "",
+      );
+    expect(requirePresence).toThrow("Cannot require user presence");
+    activeRequest.cancel();
+    const req = requirePresence();
     activeRequest = req;
 
     const completionPromise = req.pollUntilCompletion({ timeout: 1000 });

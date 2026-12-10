@@ -244,14 +244,25 @@ describe("protocol request boundaries", () => {
       ).toBe(true);
     },
   );
-  it("forces SelfieCheck to v4 and rejects unsupported native v1 presets", () => {
+  it("requires presence for SelfieCheck and forces it to v4", () => {
     expect(
       compileRequest(
-        { ...config, allow_legacy_proofs: true },
+        { ...config, allow_legacy_proofs: true, require_user_presence: false },
         { preset: { type: "SelfieCheck" } },
         options,
-      ).payload.allow_legacy_proofs,
-    ).toBe(false);
+      ).payload,
+    ).toMatchObject({
+      allow_legacy_proofs: false,
+      require_user_presence: true,
+    });
+    for (const selection of [
+      { preset: { type: "SelfieCheckLegacy" } },
+      { constraints: { type: "selfie" } },
+    ] as const) {
+      expect(compileRequest(config, selection, options).payload).toMatchObject({
+        require_user_presence: false,
+      });
+    }
     expect(() =>
       compileRequest(
         config,
