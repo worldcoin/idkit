@@ -180,7 +180,8 @@ export class BridgeRequest {
           | "sandbox",
         signal_hashes: this.compiled.signal_hashes,
         legacy_signal_hash: this.compiled.legacy_signal_hash,
-        require_user_presence: this.config.require_user_presence ?? false,
+        require_user_presence:
+          this.compiled.payload.require_user_presence === true,
       },
       (plaintext) => {
         this.responsePayload = plaintext;

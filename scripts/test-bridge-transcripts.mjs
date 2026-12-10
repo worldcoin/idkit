@@ -427,8 +427,7 @@ try {
       proof: sessionProof,
     },
     {
-      name: "Self Check presence",
-      require_user_presence: true,
+      name: "Selfie Check presence",
       selection: { preset: { type: "SelfieCheck" } },
       proof: {
         ...proof,
@@ -456,7 +455,7 @@ try {
           ...config,
           bridge_url,
           kind: scenario.kind ?? "request",
-          require_user_presence: scenario.require_user_presence ?? false,
+          require_user_presence: false,
           ...(scenario.kind === "prove_session"
             ? { session_id: sessionId }
             : {}),
@@ -550,7 +549,7 @@ try {
           expected: { type: "awaiting_confirmation" },
         },
       ];
-      if (scenario.require_user_presence)
+      if (scenario.selection.preset?.type === "SelfieCheck")
         steps.splice(3, 0, {
           name: "missing required presence",
           plaintext: JSON.stringify({

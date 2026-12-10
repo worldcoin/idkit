@@ -214,6 +214,7 @@ export function compileRequest(
   let attributes: IdentityAttribute[] | undefined;
   let allowLegacy =
     config.type === "request" && (config.allow_legacy_proofs ?? false);
+  let requireUserPresence = config.require_user_presence ?? false;
   const presetMode = "preset" in selection;
   if (presetMode) {
     if (config.type !== "request")
@@ -260,6 +261,7 @@ export function compileRequest(
       case "SelfieCheck":
         constraints = item("selfie");
         allowLegacy = false;
+        requireUserPresence = true;
         break;
       case "ProofOfHuman":
         constraints = item("proof_of_human");
@@ -342,7 +344,7 @@ export function compileRequest(
       ? {}
       : { timestamp: timestamp(rp.created_at) }),
     allow_legacy_proofs: allowLegacy,
-    require_user_presence: config.require_user_presence ?? false,
+    require_user_presence: requireUserPresence,
     environment:
       config.environment === "staging" || config.environment === "sandbox"
         ? config.environment

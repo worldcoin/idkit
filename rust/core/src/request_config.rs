@@ -219,8 +219,10 @@ impl RequestConfig {
                     .to_string(),
             );
         }
+        let is_selfie_check = matches!(preset, Preset::SelfieCheck { .. });
         let bridge_params = preset.into_bridge_params();
         let mut params = self.to_params(bridge_params.constraints)?;
+        params.require_user_presence |= is_selfie_check;
         params.legacy_verification_level = bridge_params
             .legacy_verification_level
             .unwrap_or(crate::VerificationLevel::Device);
