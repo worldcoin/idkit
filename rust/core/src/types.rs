@@ -560,8 +560,8 @@ pub enum DocumentType {
 
 /// A `ProveKit` proof of the World ID 3.0 Semaphore statement, sent alongside the Groth16 proof.
 ///
-/// The fields are the JSON form of `semaphore_rs::provekit::Proof`, so verifiers deserialize this
-/// object unchanged.
+/// The fields are the JSON form of `semaphore_rs::provekit::Proof` from semaphore-rs 0.6.1, so
+/// verifiers deserialize this object unchanged.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 pub struct ProveKitProof {

@@ -83,7 +83,7 @@ export interface ResponseItemV3 {
   provekit_proof?: ProveKitProof;
 }
 
-/** ProveKit proof of the World ID 3.0 Semaphore statement (the JSON form of `semaphore_rs::provekit::Proof`) */
+/** ProveKit proof of the World ID 3.0 Semaphore statement (the JSON form of `semaphore_rs::provekit::Proof` from semaphore-rs 0.6.1) */
 export interface ProveKitProof {
   /** Proof transcript (base64) */
   narg_string: string;
