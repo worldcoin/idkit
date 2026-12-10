@@ -17,7 +17,7 @@
     "takis-minikit-js": "2.0.0-dev.1",
     "eruda": "^3.4.1",
     "i18n-iso-countries": "^7.14.0",
-    "next": "^15.5.24",
+    "next": "15.5.29",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "viem": "^2.47.2",
@@ -29,5 +29,13 @@
     "typescript": "^5.9.3",
     "@types/node": "^20.19.30"
   },
-  "packageManager": "pnpm@9.15.4"
+  "packageManager": "pnpm@9.15.4",
+  "pnpm": {
+    "overrides": {
+      "postcss": "8.5.33",
+      "source-map-js": "1.3.0",
+      "next@15.5.29>sharp": "0.35.6",
+      "ws": "8.23.0"
+    }
+  }
 }
