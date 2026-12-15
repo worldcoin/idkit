@@ -371,6 +371,7 @@ export function proofResponseToIDKitResult(
 
 export interface BridgeResponseContext extends ProofResponseToIDKitResultOptions {
   legacy_signal_hash: string;
+  require_v4_proof?: boolean;
   require_user_presence?: boolean;
 }
 export type BridgeResponseStatus =
@@ -556,7 +557,10 @@ export function bridgeResponseToResult(
         ? {}
         : { reason: parsed.response.reason }),
     };
-  if (context.session_id === "create" && parsed.kind !== "protocol")
+  if (
+    parsed.kind === "legacy" &&
+    (context.require_v4_proof || context.session_id === "create")
+  )
     return unexpected();
   if (context.require_user_presence === true && !parsed.presence)
     return { type: "failed", error: "user_presence_failed" };

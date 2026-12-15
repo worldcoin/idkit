@@ -180,6 +180,10 @@ export class BridgeRequest {
           | "sandbox",
         signal_hashes: this.compiled.signal_hashes,
         legacy_signal_hash: this.compiled.legacy_signal_hash,
+        // Legacy-only presets have no proof_request, even if fallback is disabled.
+        require_v4_proof:
+          this.compiled.payload.proof_request != null &&
+          this.compiled.payload.allow_legacy_proofs === false,
         require_user_presence: this.config.require_user_presence ?? false,
       },
       (plaintext) => {

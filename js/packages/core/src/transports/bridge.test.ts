@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   IDKit,
+  CredentialRequest,
   proofOfHuman,
   orbLegacy,
   configureIDKitRuntime,
@@ -258,6 +259,52 @@ describe("encrypted bridge lifecycle", () => {
           responses: [{ nullifier: context.nonce }],
         },
       });
+    },
+  );
+
+  it.each([
+    { allowLegacy: false, payload: legacy, expectedVersion: undefined },
+    { allowLegacy: false, payload: protocolResponse, expectedVersion: "4.0" },
+    { allowLegacy: true, payload: legacy, expectedVersion: "3.0" },
+  ])(
+    "checks proof response version against allow_legacy_proofs=$allowLegacy (expected=$expectedVersion)",
+    async ({ allowLegacy, payload, expectedVersion }) => {
+      let pollBody: unknown;
+      configureIDKitRuntime({
+        fetch: async (_url, init) =>
+          init?.method === "POST"
+            ? json({ request_id: "request-id" })
+            : json(pollBody),
+      });
+      const request = await IDKit.request({
+        ...config,
+        allow_legacy_proofs: allowLegacy,
+      }).constraints(CredentialRequest("proof_of_human"));
+      const key = decodeBase64(
+        new URL(request.connectorURI).searchParams.get("k")!,
+      );
+      const iv = new Uint8Array(12).fill(7);
+      pollBody = {
+        status: "completed",
+        response: {
+          iv: encodeBase64(iv),
+          payload: encodeBase64(
+            encrypt(key, iv, encodeUtf8(JSON.stringify(payload))),
+          ),
+        },
+      };
+      const completion = await request.pollUntilCompletion({ pollInterval: 0 });
+      if (expectedVersion === undefined) {
+        expect(completion).toEqual({
+          success: false,
+          error: "unexpected_response",
+        });
+      } else {
+        expect(completion).toMatchObject({
+          success: true,
+          result: { protocol_version: expectedVersion },
+        });
+      }
     },
   );
 

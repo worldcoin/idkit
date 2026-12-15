@@ -1362,7 +1362,9 @@ impl BridgeConnection {
     pub(crate) fn handle_decrypted_response(&self, plaintext: &[u8]) -> Result<Status> {
         let bridge_response: BridgeResponse = serde_json::from_slice(plaintext)?;
 
-        if self.require_session
+        let require_v4_proof = self.request_payload["proof_request"].is_object()
+            && self.request_payload["allow_legacy_proofs"].as_bool() == Some(false);
+        if (self.require_session || require_v4_proof)
             && matches!(
                 bridge_response,
                 BridgeResponse::MultiLegacyResponse { .. } | BridgeResponse::ResponseV1 { .. }
@@ -4772,6 +4774,45 @@ mod tests {
 
         let native_v1_payload = build_native_v1_payload(&params).unwrap();
         assert_eq!(native_v1_payload["signal"], expected);
+    }
+
+    #[test]
+    fn test_legacy_response_respects_proof_request_policy() {
+        let mut connection = sample_connection(None);
+        let legacy = serde_json::json!({
+            "proof": "0x01", "merkle_root": "0x02",
+            "nullifier_hash": "0x03", "verification_level": "orb",
+        });
+        let multi_legacy = serde_json::json!({"legacy_responses": [legacy]});
+
+        for (request_payload, accepts_legacy) in [
+            (
+                serde_json::json!({"proof_request": {}, "allow_legacy_proofs": false}),
+                false,
+            ),
+            (
+                serde_json::json!({"proof_request": {}, "allow_legacy_proofs": true}),
+                true,
+            ),
+            (serde_json::json!({"allow_legacy_proofs": false}), true),
+        ] {
+            connection.request_payload = request_payload;
+            for response in [&legacy, &multi_legacy] {
+                let result =
+                    connection.handle_decrypted_response(&serde_json::to_vec(response).unwrap());
+                if accepts_legacy {
+                    let Status::Confirmed(result) = result.unwrap() else {
+                        panic!(
+                            "expected a legacy result for {}",
+                            connection.request_payload
+                        );
+                    };
+                    assert!(matches!(result.responses[0], ResponseItem::V3 { .. }));
+                } else {
+                    assert!(matches!(result, Err(Error::UnexpectedResponse)));
+                }
+            }
+        }
     }
 
     #[test]
