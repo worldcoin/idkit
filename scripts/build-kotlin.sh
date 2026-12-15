@@ -97,10 +97,9 @@ if [[ "${SKIP_ANDROID:-0}" == "1" ]]; then
   echo "⚠️  SKIP_ANDROID=1 set; skipping Android cross builds."
 else
   if [[ "$DOCKER_READY" == "1" ]]; then
-    if ! command -v cross >/dev/null 2>&1; then
-      echo "⏳ Installing cross (for Android targets)"
-      cargo install cross --git https://github.com/cross-rs/cross --locked
-    fi
+    echo "⏳ Installing cross (for Android targets)"
+    cargo install cross --git https://github.com/cross-rs/cross \
+      --rev 17db83221de3a263e30ffadd82f8f87ba80fd25b --locked
 
     for entry in "${TARGETS[@]}"; do
       IFS=":" read -r TARGET ABI <<< "$entry"
