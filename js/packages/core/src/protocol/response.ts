@@ -9,7 +9,6 @@ import type {
   ErrorReason,
   IntegrityBundle,
   ProofResponseToIDKitResultOptions,
-  ProveKitProof,
 } from "../types/protocol";
 import { fieldElement, sessionId, unsignedInteger } from "./validation";
 
@@ -383,13 +382,7 @@ interface LegacyItem {
   merkle_root: string;
   nullifier_hash: string;
   verification_level: string;
-  provekit_proof?: ProveKitProof;
-}
-function parseProveKitProof(value: unknown): ProveKitProof | undefined {
-  if (value == null) return undefined;
-  const proof = object(value);
-  assertUniqueJsonFields(proof, ["narg_string", "hints"]);
-  return { narg_string: string(proof.narg_string), hints: string(proof.hints) };
+  provekit_proof?: string;
 }
 function parseLegacyItem(value: unknown): LegacyItem {
   const item = object(value);
@@ -412,7 +405,7 @@ function parseLegacyItem(value: unknown): LegacyItem {
     return unexpected();
   const level = verify ?? credential;
   if (level == null) return unexpected();
-  const provekit_proof = parseProveKitProof(item.provekit_proof);
+  const provekit_proof = optionalString(item.provekit_proof);
   return {
     proof: string(item.proof),
     merkle_root: string(item.merkle_root),

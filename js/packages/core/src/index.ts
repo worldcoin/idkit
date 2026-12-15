@@ -64,7 +64,6 @@ export type {
   ResponseItemV4,
   SelfieCheckResponseItemV4,
   ResponseItemV3,
-  ProveKitProof,
   // Session proof response types
   ResponseItemSession,
   SelfieCheckResponseItemSession,

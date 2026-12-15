@@ -282,7 +282,7 @@ describe("native transport request lifecycle", () => {
   });
 
   it("passes the ProveKit proof through on World ID 3.0 single and multi responses", async () => {
-    const provekit_proof = { narg_string: "AQID", hints: "BAU=" };
+    const provekit_proof = "AwAAAAECAwQF";
     const v3Item = {
       verification_level: "orb",
       proof: "0x01",

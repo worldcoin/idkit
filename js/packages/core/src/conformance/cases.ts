@@ -304,14 +304,17 @@ const responses = {
   legacy,
   v3WithProveKit: {
     ...legacy,
-    provekit_proof: { narg_string: "AQID", hints: "BAU=" },
+    provekit_proof: "AwAAAAECAwQF",
   },
   v3NullProveKit: { ...legacy, provekit_proof: null },
   v3InvalidProveKit: {
     ...legacy,
-    provekit_proof: { narg_string: 1, hints: "" },
+    provekit_proof: 1,
   },
-  v3IncompleteProveKit: { ...legacy, provekit_proof: { hints: "" } },
+  v3ObjectProveKit: {
+    ...legacy,
+    provekit_proof: { narg_string: "AQID", hints: "BAU=" },
+  },
   multiLegacy: {
     legacy_responses: [legacy, { ...legacy, verification_level: "face" }],
     integrity_bundle: integrity,

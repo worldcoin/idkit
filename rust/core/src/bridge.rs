@@ -3720,7 +3720,7 @@ mod tests {
 
     #[test]
     fn test_v3_response_passes_provekit_proof_through() {
-        let provekit_proof = serde_json::json!({"narg_string": "AQID", "hints": "BAU="});
+        let provekit_proof = serde_json::json!("AwAAAAECAwQF");
         let mut payload = serde_json::json!({
             "proof": "proof",
             "merkle_root": "root",
@@ -3736,7 +3736,7 @@ mod tests {
         let item = serde_json::to_value(with.into_response_item("signal".to_string())).unwrap();
         assert_eq!(item["provekit_proof"], provekit_proof);
 
-        payload["provekit_proof"] = serde_json::json!({"narg_string": 1, "hints": ""});
+        payload["provekit_proof"] = serde_json::json!({"narg_string": "AQID", "hints": "BAU="});
         assert!(serde_json::from_value::<BridgeResponseV1>(payload).is_err());
     }
 
