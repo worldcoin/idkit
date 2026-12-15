@@ -58,7 +58,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 https://github.com/actions/setup-go/releases/tag/v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Check formatting
         working-directory: go/idkit
@@ -87,7 +87,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0 https://github.com/actions/setup-go/releases/tag/v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
 
       - name: Read rust-toolchain
         id: rust-version
@@ -306,8 +306,10 @@ jobs:
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3 https://github.com/Swatinem/rust-cache/releases/tag/v2.9.3
 
-      - name: Install cross (for Android targets, if not cached)
-        run: command -v cross || cargo install cross --git https://github.com/cross-rs/cross --locked
+      - name: Install cross (for Android targets)
+        run: >-
+          cargo install cross --git https://github.com/cross-rs/cross
+          --rev 17db83221de3a263e30ffadd82f8f87ba80fd25b --locked
 
       - name: Build Kotlin bindings (host + Android ABIs)
         run: ./scripts/build-kotlin.sh

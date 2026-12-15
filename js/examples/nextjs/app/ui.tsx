@@ -66,6 +66,9 @@ const CONNECT_URL_OVERRIDE_TOOLTIP =
   "Must be an https:// URL (http:// only for localhost or 127.0.0.1) without a query string.";
 const DEVPORTAL_URL_OVERRIDE_TOOLTIP =
   "Enable this to send proof verification requests to the staging Developer Portal instead of production.";
+const UNATTESTED_SELFIE_TOOLTIP =
+  "Enable this to accept Selfie Check proofs without a World App integrity bundle, " +
+  "for example from the web authenticator. The Developer Portal then does not attest the sybil_score.";
 const GENESIS_ISSUED_AT_MIN_TOOLTIP =
   "Minimum genesis_issued_at timestamp that the used Credential must meet. " +
   "If present, the proof will include a constraint that the credential's genesis issued at timestamp " +
@@ -112,6 +115,7 @@ const DEFAULT_IDENTITY_ATTRIBUTES: IdentityAttributesConfig = {
 };
 
 type SharedDemoState = {
+  acceptUnattestedSelfie: boolean;
   action: string;
   connectBaseUrl: string;
   createSession: boolean;
@@ -210,6 +214,7 @@ function cloneIdentityAttributes(
 
 function createDefaultSharedDemoState(): SharedDemoState {
   return {
+    acceptUnattestedSelfie: false,
     action: "test-action",
     connectBaseUrl: "",
     createSession: false,
@@ -354,6 +359,10 @@ function normalizeSharedDemoState(value: unknown): SharedDemoState | null {
   );
 
   const state: SharedDemoState = {
+    acceptUnattestedSelfie: coerceBoolean(
+      value.acceptUnattestedSelfie,
+      fallback.acceptUnattestedSelfie,
+    ),
     action: coerceString(value.action, fallback.action, 200),
     // An invalid value is kept so the page shows the validation error
     // instead of silently falling back to the environment default. One
@@ -693,7 +702,8 @@ async function fetchRpContext(
 
 async function verifyProof(
   payload: IDKitResult,
-  devPortalBaseUrl?: string,
+  devPortalBaseUrl: string | undefined,
+  acceptUnattestedSelfie: boolean,
 ): Promise<unknown> {
   if (!RP_ID) {
     throw new Error("Missing NEXT_PUBLIC_RP_ID");
@@ -706,6 +716,7 @@ async function verifyProof(
       rp_id: RP_ID,
       devPortalPayload: payload,
       devPortalBaseUrl,
+      selfieIntegrity: acceptUnattestedSelfie ? "optional" : "required",
     }),
   });
 
@@ -744,6 +755,9 @@ export function DemoClient(): ReactElement {
   const [connectBaseUrl, setConnectBaseUrl] = useState("");
   const [isConnectUrlTooltipOpen, setIsConnectUrlTooltipOpen] = useState(false);
   const [useStagingDevPortalUrl, setUseStagingDevPortalUrl] = useState(false);
+  const [acceptUnattestedSelfie, setAcceptUnattestedSelfie] = useState(false);
+  const [isUnattestedSelfieTooltipOpen, setIsUnattestedSelfieTooltipOpen] =
+    useState(false);
   const [isDevPortalUrlTooltipOpen, setIsDevPortalUrlTooltipOpen] =
     useState(false);
   const [worldIdVersion, setWorldIdVersion] = useState<"3.0" | "4.0">("4.0");
@@ -964,6 +978,7 @@ export function DemoClient(): ReactElement {
 
   const createSharedState = useCallback(
     (): SharedDemoState => ({
+      acceptUnattestedSelfie,
       action,
       connectBaseUrl,
       createSession: shouldCreateSession,
@@ -985,6 +1000,7 @@ export function DemoClient(): ReactElement {
       worldIdVersion,
     }),
     [
+      acceptUnattestedSelfie,
       action,
       connectBaseUrl,
       environment,
@@ -1008,6 +1024,7 @@ export function DemoClient(): ReactElement {
   );
 
   const applySharedState = useCallback((state: SharedDemoState) => {
+    setAcceptUnattestedSelfie(state.acceptUnattestedSelfie);
     setAction(state.action);
     setConnectBaseUrl(state.connectBaseUrl);
     setCreateSession(state.createSession);
@@ -1492,6 +1509,50 @@ export function DemoClient(): ReactElement {
             <span className="config-note">{STAGING_DEVPORTAL_BASE_URL}</span>
           </div>
         )}
+
+        <div className="config-row">
+          <label htmlFor="cfgAcceptUnattestedSelfie">
+            Accept unattested Selfie
+          </label>
+          <div
+            className="tooltip"
+            onMouseEnter={() => setIsUnattestedSelfieTooltipOpen(true)}
+            onMouseLeave={() => setIsUnattestedSelfieTooltipOpen(false)}
+          >
+            <button
+              type="button"
+              className="tooltip-trigger"
+              aria-label="Explain accepting unattested Selfie Check"
+              aria-describedby={
+                isUnattestedSelfieTooltipOpen
+                  ? "unattested-selfie-tooltip"
+                  : undefined
+              }
+              aria-expanded={isUnattestedSelfieTooltipOpen}
+              onFocus={() => setIsUnattestedSelfieTooltipOpen(true)}
+              onBlur={() => setIsUnattestedSelfieTooltipOpen(false)}
+              onClick={() => setIsUnattestedSelfieTooltipOpen(true)}
+            >
+              ?
+            </button>
+            {isUnattestedSelfieTooltipOpen && (
+              <span
+                id="unattested-selfie-tooltip"
+                role="tooltip"
+                className="tooltip-content"
+              >
+                {UNATTESTED_SELFIE_TOOLTIP}
+              </span>
+            )}
+          </div>
+          <input
+            type="checkbox"
+            id="cfgAcceptUnattestedSelfie"
+            checked={acceptUnattestedSelfie}
+            onChange={(e) => setAcceptUnattestedSelfie(e.target.checked)}
+          />
+          <span className="config-note">selfie_integrity=optional</span>
+        </div>
 
         <div className="config-row">
           <label htmlFor="cfgWorldID">World ID</label>
@@ -2152,6 +2213,7 @@ export function DemoClient(): ReactElement {
               const verified = await verifyProof(
                 result,
                 overrideDevPortalBaseUrl,
+                acceptUnattestedSelfie,
               );
               setWidgetVerifyResult(verified);
             }}
@@ -2178,6 +2240,7 @@ export function DemoClient(): ReactElement {
               const verified = await verifyProof(
                 result,
                 overrideDevPortalBaseUrl,
+                acceptUnattestedSelfie,
               );
               setWidgetVerifyResult(verified);
             }}
@@ -2207,6 +2270,7 @@ export function DemoClient(): ReactElement {
             const verified = await verifyProof(
               result as unknown as IDKitResult,
               overrideDevPortalBaseUrl,
+              acceptUnattestedSelfie,
             );
             setWidgetVerifyResult(verified);
           }}
