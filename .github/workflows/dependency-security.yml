@@ -1,6 +1,8 @@
 name: Dependency Security
 
 on:
+  schedule:
+    - cron: "13 6 * * *"
   pull_request:
   push:
     branches: [main]
