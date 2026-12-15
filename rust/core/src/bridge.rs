@@ -1359,12 +1359,16 @@ impl BridgeConnection {
         }
     }
 
+    fn requires_v4_proof(&self) -> bool {
+        self.require_session
+            || (self.request_payload["proof_request"].is_object()
+                && self.request_payload["allow_legacy_proofs"].as_bool() == Some(false))
+    }
+
     pub(crate) fn handle_decrypted_response(&self, plaintext: &[u8]) -> Result<Status> {
         let bridge_response: BridgeResponse = serde_json::from_slice(plaintext)?;
 
-        let require_v4_proof = self.request_payload["proof_request"].is_object()
-            && self.request_payload["allow_legacy_proofs"].as_bool() == Some(false);
-        if (self.require_session || require_v4_proof)
+        if self.requires_v4_proof()
             && matches!(
                 bridge_response,
                 BridgeResponse::MultiLegacyResponse { .. } | BridgeResponse::ResponseV1 { .. }
