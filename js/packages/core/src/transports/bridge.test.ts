@@ -298,6 +298,7 @@ describe("encrypted bridge lifecycle", () => {
         expect(completion).toEqual({
           success: false,
           error: "unexpected_response",
+          reason: "legacy_proof_not_allowed",
         });
       } else {
         expect(completion).toMatchObject({

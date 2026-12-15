@@ -218,7 +218,7 @@ impl AppError {
     }
 }
 
-/// Optional application-level detail accompanying a bridge error code.
+/// Optional detail accompanying a bridge failure.
 /// Unknown strings remain valid responses and deserialize as `Unknown`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
@@ -251,6 +251,7 @@ pub enum ErrorReason {
     FaceQuality,
     FaceMismatch,
     FaceAuthTimeout,
+    LegacyProofNotAllowed,
     #[serde(other)]
     Unknown,
 }

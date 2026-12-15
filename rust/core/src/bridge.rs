@@ -1368,16 +1368,15 @@ impl BridgeConnection {
     pub(crate) fn handle_decrypted_response(&self, plaintext: &[u8]) -> Result<Status> {
         let bridge_response: BridgeResponse = serde_json::from_slice(plaintext)?;
 
-        if self.requires_v4_proof()
-            && matches!(
-                bridge_response,
-                BridgeResponse::MultiLegacyResponse { .. } | BridgeResponse::ResponseV1 { .. }
-            )
-        {
-            return Err(Error::UnexpectedResponse);
-        }
-
         match bridge_response {
+            BridgeResponse::MultiLegacyResponse { .. } | BridgeResponse::ResponseV1 { .. }
+                if self.requires_v4_proof() =>
+            {
+                Ok(Status::Failed {
+                    error: AppError::UnexpectedResponse,
+                    reason: Some(ErrorReason::LegacyProofNotAllowed),
+                })
+            }
             BridgeResponse::Error { error_code, reason } => Ok(Status::Failed {
                 error: error_code,
                 reason,
@@ -4813,7 +4812,13 @@ mod tests {
                     };
                     assert!(matches!(result.responses[0], ResponseItem::V3 { .. }));
                 } else {
-                    assert!(matches!(result, Err(Error::UnexpectedResponse)));
+                    assert_eq!(
+                        result.unwrap(),
+                        Status::Failed {
+                            error: AppError::UnexpectedResponse,
+                            reason: Some(ErrorReason::LegacyProofNotAllowed),
+                        }
+                    );
                 }
             }
         }
@@ -4880,11 +4885,15 @@ mod tests {
             "proof": "0xproof", "merkle_root": "0xroot",
             "nullifier_hash": "0xnull", "verification_level": "orb",
         });
-        assert!(matches!(parse(&legacy), Err(Error::UnexpectedResponse)));
-        assert!(matches!(
-            parse(&serde_json::json!({"legacy_responses": [legacy]})),
-            Err(Error::UnexpectedResponse)
-        ));
+        for response in [&legacy, &serde_json::json!({"legacy_responses": [legacy]})] {
+            assert_eq!(
+                parse(response).unwrap(),
+                Status::Failed {
+                    error: AppError::UnexpectedResponse,
+                    reason: Some(ErrorReason::LegacyProofNotAllowed),
+                }
+            );
+        }
     }
 
     fn sample_connection(return_to: Option<String>) -> BridgeConnection {
