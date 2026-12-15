@@ -304,7 +304,7 @@ const responses = {
   legacy,
   v3WithProveKit: {
     ...legacy,
-    provekit_proof: "AwAAAAECAwQF",
+    provekit_proof: "prvk1_AQMAAAABAgMEBQ==",
   },
   v3NullProveKit: { ...legacy, provekit_proof: null },
   v3InvalidProveKit: {

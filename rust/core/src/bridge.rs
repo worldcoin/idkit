@@ -3720,7 +3720,7 @@ mod tests {
 
     #[test]
     fn test_v3_response_passes_provekit_proof_through() {
-        let provekit_proof = serde_json::json!("AwAAAAECAwQF");
+        let provekit_proof = serde_json::json!("prvk1_AQMAAAABAgMEBQ==");
         let mut payload = serde_json::json!({
             "proof": "proof",
             "merkle_root": "root",

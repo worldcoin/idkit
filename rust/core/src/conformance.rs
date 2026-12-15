@@ -328,7 +328,7 @@ fn full_response_shape(mut response: crate::ResponseItem) -> Result<Value, Failu
             nullifier: _,
             provekit_proof,
         } => {
-            *provekit_proof = Some("AwAAAAECAwQF".to_string());
+            *provekit_proof = Some("prvk1_AQMAAAABAgMEBQ==".to_string());
         }
     }
     // Populating the typed vectors before serialization checks both the field
