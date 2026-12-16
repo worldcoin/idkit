@@ -259,7 +259,7 @@ export type IDKitErrorCode =
   | "identity_attributes_not_matched"
   | "generic_error";
 
-/** Optional detail accompanying an application error from World App. */
+/** Optional detail accompanying a bridge failure. */
 export type ErrorReason =
   | "face_challenge_quality"
   | "face_challenge_mismatch"
@@ -286,6 +286,7 @@ export type ErrorReason =
   | "face_quality"
   | "face_mismatch"
   | "face_auth_timeout"
+  | "legacy_proof_not_allowed"
   | "unknown";
 
 /** Status returned from pollForStatus() */

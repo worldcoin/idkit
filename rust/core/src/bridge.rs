@@ -1359,19 +1359,24 @@ impl BridgeConnection {
         }
     }
 
+    fn requires_v4_proof(&self) -> bool {
+        self.require_session
+            || (self.request_payload["proof_request"].is_object()
+                && self.request_payload["allow_legacy_proofs"].as_bool() == Some(false))
+    }
+
     pub(crate) fn handle_decrypted_response(&self, plaintext: &[u8]) -> Result<Status> {
         let bridge_response: BridgeResponse = serde_json::from_slice(plaintext)?;
 
-        if self.require_session
-            && matches!(
-                bridge_response,
-                BridgeResponse::MultiLegacyResponse { .. } | BridgeResponse::ResponseV1 { .. }
-            )
-        {
-            return Err(Error::UnexpectedResponse);
-        }
-
         match bridge_response {
+            BridgeResponse::MultiLegacyResponse { .. } | BridgeResponse::ResponseV1 { .. }
+                if self.requires_v4_proof() =>
+            {
+                Ok(Status::Failed {
+                    error: AppError::UnexpectedResponse,
+                    reason: Some(ErrorReason::LegacyProofNotAllowed),
+                })
+            }
             BridgeResponse::Error { error_code, reason } => Ok(Status::Failed {
                 error: error_code,
                 reason,
@@ -4775,6 +4780,51 @@ mod tests {
     }
 
     #[test]
+    fn test_legacy_response_respects_proof_request_policy() {
+        let mut connection = sample_connection(None);
+        let legacy = serde_json::json!({
+            "proof": "0x01", "merkle_root": "0x02",
+            "nullifier_hash": "0x03", "verification_level": "orb",
+        });
+        let multi_legacy = serde_json::json!({"legacy_responses": [legacy]});
+
+        for (request_payload, accepts_legacy) in [
+            (
+                serde_json::json!({"proof_request": {}, "allow_legacy_proofs": false}),
+                false,
+            ),
+            (
+                serde_json::json!({"proof_request": {}, "allow_legacy_proofs": true}),
+                true,
+            ),
+            (serde_json::json!({"allow_legacy_proofs": false}), true),
+        ] {
+            connection.request_payload = request_payload;
+            for response in [&legacy, &multi_legacy] {
+                let result =
+                    connection.handle_decrypted_response(&serde_json::to_vec(response).unwrap());
+                if accepts_legacy {
+                    let Status::Confirmed(result) = result.unwrap() else {
+                        panic!(
+                            "expected a legacy result for {}",
+                            connection.request_payload
+                        );
+                    };
+                    assert!(matches!(result.responses[0], ResponseItem::V3 { .. }));
+                } else {
+                    assert_eq!(
+                        result.unwrap(),
+                        Status::Failed {
+                            error: AppError::UnexpectedResponse,
+                            reason: Some(ErrorReason::LegacyProofNotAllowed),
+                        }
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_bound_uniqueness_preserves_session_and_rejects_unbound_success() {
         let mut connection = sample_connection(None);
         connection.require_session = true;
@@ -4835,11 +4885,15 @@ mod tests {
             "proof": "0xproof", "merkle_root": "0xroot",
             "nullifier_hash": "0xnull", "verification_level": "orb",
         });
-        assert!(matches!(parse(&legacy), Err(Error::UnexpectedResponse)));
-        assert!(matches!(
-            parse(&serde_json::json!({"legacy_responses": [legacy]})),
-            Err(Error::UnexpectedResponse)
-        ));
+        for response in [&legacy, &serde_json::json!({"legacy_responses": [legacy]})] {
+            assert_eq!(
+                parse(response).unwrap(),
+                Status::Failed {
+                    error: AppError::UnexpectedResponse,
+                    reason: Some(ErrorReason::LegacyProofNotAllowed),
+                }
+            );
+        }
     }
 
     fn sample_connection(return_to: Option<String>) -> BridgeConnection {

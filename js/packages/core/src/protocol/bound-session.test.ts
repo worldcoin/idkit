@@ -121,9 +121,11 @@ describe("uniqueness with a newly bound session", () => {
   });
 
   it("refuses a legacy success but preserves app rejection errors", () => {
-    expect(() => bridgeResponseToResult(legacy, context)).toThrow(
-      "unexpected_response",
-    );
+    expect(bridgeResponseToResult(legacy, context)).toEqual({
+      type: "failed",
+      error: "unexpected_response",
+      reason: "legacy_proof_not_allowed",
+    });
     expect(
       bridgeResponseToResult({ error_code: "user_rejected" }, context),
     ).toEqual({ type: "failed", error: "user_rejected" });

@@ -69,6 +69,7 @@ export const ERROR_REASONS = [
   "face_quality",
   "face_mismatch",
   "face_auth_timeout",
+  "legacy_proof_not_allowed",
   "unknown",
 ] as const;
 const KNOWN_ERROR_REASONS = new Set<string>(ERROR_REASONS);
@@ -371,6 +372,7 @@ export function proofResponseToIDKitResult(
 
 export interface BridgeResponseContext extends ProofResponseToIDKitResultOptions {
   legacy_signal_hash: string;
+  require_v4_proof?: boolean;
   require_user_presence?: boolean;
 }
 export type BridgeResponseStatus =
@@ -536,7 +538,7 @@ function parseBridgeResponse(payload: unknown): ParsedBridgeResponse {
   };
 }
 
-/** Convert a decrypted bridge response. Malformed wire shapes throw; app failures return a failed status. */
+/** Convert a decrypted bridge response. Malformed wire shapes throw, and rejected proofs return a failed status. */
 export function bridgeResponseToResult(
   payload: unknown,
   context: BridgeResponseContext,
@@ -556,8 +558,15 @@ export function bridgeResponseToResult(
         ? {}
         : { reason: parsed.response.reason }),
     };
-  if (context.session_id === "create" && parsed.kind !== "protocol")
-    return unexpected();
+  if (
+    parsed.kind === "legacy" &&
+    (context.require_v4_proof || context.session_id === "create")
+  )
+    return {
+      type: "failed",
+      error: "unexpected_response",
+      reason: "legacy_proof_not_allowed",
+    };
   if (context.require_user_presence === true && !parsed.presence)
     return { type: "failed", error: "user_presence_failed" };
   const options = {
