@@ -106,7 +106,8 @@ export type PublicContractChecks<Rust extends NativeContract> = [
     ]
   >,
   // The established JS V3 adapter permits absent signal_hash; Rust always emits it.
-  Equal<OptionalKeys<ResponseItemV3>, "signal_hash">,
+  // Both omit provekit_proof when World App sends none.
+  Equal<OptionalKeys<ResponseItemV3>, "signal_hash" | "provekit_proof">,
   Equal<
     [
       SelfieCheckResponseItemV4["identifier"],

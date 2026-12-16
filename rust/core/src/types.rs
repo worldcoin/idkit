@@ -573,6 +573,13 @@ pub struct BridgeResponseV1 {
 
     /// The verification level used to generate the proof
     pub verification_level: VerificationLevel,
+
+    /// The `ProveKit` proof of the same statement, from World App versions that send one.
+    ///
+    /// Opaque: the base64 JSON form of `semaphore_rs::provekit::Proof`, which signup-sequencer
+    /// verifies. `IDKit` passes it through without decoding it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provekit_proof: Option<String>,
 }
 
 /// For context android still sends `credential_type` in the response
@@ -592,6 +599,7 @@ impl<'de> Deserialize<'de> for BridgeResponseV1 {
             nullifier_hash: String,
             verification_level: Option<VerificationLevel>,
             credential_type: Option<VerificationLevel>,
+            provekit_proof: Option<String>,
         }
 
         let helper = Helper::deserialize(deserializer)?;
@@ -607,6 +615,7 @@ impl<'de> Deserialize<'de> for BridgeResponseV1 {
             merkle_root: helper.merkle_root,
             nullifier_hash: helper.nullifier_hash,
             verification_level,
+            provekit_proof: helper.provekit_proof,
         })
     }
 }
@@ -750,6 +759,9 @@ pub enum ResponseItem {
         merkle_root: String,
         /// Nullifier (hex string)
         nullifier: String,
+        /// Opaque `ProveKit` proof of the same statement (base64), if World App sent one
+        #[serde(skip_serializing_if = "Option::is_none")]
+        provekit_proof: Option<String>,
     },
 }
 
@@ -1473,6 +1485,7 @@ mod tests {
             proof: "0xproof".to_string(),
             merkle_root: "0xroot".to_string(),
             nullifier: "0xnullifier".to_string(),
+            provekit_proof: None,
         }];
 
         let result = IDKitResult::new(

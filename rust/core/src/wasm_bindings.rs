@@ -146,6 +146,7 @@ impl IDKitProof {
         merkle_root: String,
         nullifier_hash: String,
         verification_level: JsValue,
+        provekit_proof: Option<String>,
     ) -> Result<Self, JsValue> {
         let level: crate::VerificationLevel = serde_wasm_bindgen::from_value(verification_level)?;
         Ok(Self(crate::BridgeResponseV1 {
@@ -153,6 +154,7 @@ impl IDKitProof {
             merkle_root,
             nullifier_hash,
             verification_level: level,
+            provekit_proof,
         }))
     }
 
@@ -1294,6 +1296,8 @@ export interface ResponseItemV3 {
     merkle_root: string;
     /** Nullifier (hex) */
     nullifier: string;
+    /** Opaque ProveKit proof of the same statement (base64), if World App sent one. signup-sequencer verifies it. */
+    provekit_proof?: string;
 }
 
 /** Non-Self Check session response item for World ID v4 session proofs */

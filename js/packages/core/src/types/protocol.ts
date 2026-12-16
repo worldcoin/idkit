@@ -79,6 +79,8 @@ export interface ResponseItemV3 {
   merkle_root: string;
   /** Nullifier (hex) */
   nullifier: string;
+  /** Opaque ProveKit proof of the same statement (base64), if World App sent one. signup-sequencer verifies it. */
+  provekit_proof?: string;
 }
 
 /** Non-Self Check session response item for World ID v4 session proofs */
