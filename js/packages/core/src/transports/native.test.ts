@@ -316,6 +316,36 @@ describe("native transport request lifecycle", () => {
     }
   });
 
+  it("rejects a World ID 3.0 ProveKit proof that is not a string", async () => {
+    const v3Item = {
+      verification_level: "orb",
+      proof: "0x01",
+      merkle_root: "0x02",
+      nullifier_hash: "0x03",
+    };
+    for (const provekit_proof of [1, { narg_string: "AQID", hints: "BAU=" }]) {
+      for (const response of [
+        { ...v3Item, provekit_proof },
+        { verifications: [v3Item, { ...v3Item, provekit_proof }] },
+      ]) {
+        const req = createNativeRequest({}, baseConfig, {}, "");
+        activeRequest = req;
+        const completionPromise = req.pollUntilCompletion({ timeout: 1000 });
+
+        miniKitHandlers["miniapp-verify-action"]?.({
+          status: "success",
+          protocol_version: "3.0",
+          ...response,
+        });
+
+        await expect(completionPromise).resolves.toEqual({
+          success: false,
+          error: IDKitErrorCodes.UnexpectedResponse,
+        });
+      }
+    }
+  });
+
   it("normalizes legacy single face responses and prefers the selfie signal hash", async () => {
     const signalHashes = {
       selfie: hashSignal("selfie-signal"),

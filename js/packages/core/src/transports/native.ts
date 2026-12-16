@@ -563,9 +563,7 @@ function nativeResultToIDKitResult(
           proof: v.proof,
           merkle_root: v.merkle_root,
           nullifier: v.nullifier_hash,
-          ...(v.provekit_proof == null
-            ? {}
-            : { provekit_proof: v.provekit_proof }),
+          ...provekitProofField(v.provekit_proof),
         };
       }),
       ...(config.require_user_presence === true
@@ -598,9 +596,7 @@ function nativeResultToIDKitResult(
         proof: p.proof,
         merkle_root: p.merkle_root,
         nullifier: p.nullifier_hash,
-        ...(p.provekit_proof == null
-          ? {}
-          : { provekit_proof: p.provekit_proof }),
+        ...provekitProofField(p.provekit_proof),
       },
     ],
     ...(config.require_user_presence === true
@@ -612,6 +608,15 @@ function nativeResultToIDKitResult(
       | "sandbox",
     integrity_bundle,
   } satisfies IDKitResultV3;
+}
+
+/** World App sends the ProveKit proof as an opaque string, or omits it. */
+function provekitProofField(value: unknown): { provekit_proof?: string } {
+  if (value == null) return {};
+  if (typeof value !== "string") {
+    throw new Error(IDKitErrorCodes.UnexpectedResponse);
+  }
+  return { provekit_proof: value };
 }
 
 function getUserPresenceCompleted(payload: unknown): boolean {
