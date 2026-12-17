@@ -2,6 +2,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { candidatePackages, installConsumer } from "./package-consumer.mjs";
+import {
+  bridgeUrlCases,
+  opaqueRequestId,
+  serializedPollingPath,
+} from "./bridge-url-fixtures.mjs";
 
 const candidate = candidatePackages();
 const scratch = installConsumer(candidate);
@@ -30,6 +35,9 @@ for (const specifier of [
   assert.equal(Nullifier.fromCanonicalString(canonical).toBigInt(), 26n);
   assert.equal(JSON.stringify({nullifier:value}), JSON.stringify({nullifier:hex}));
 }
+const standalone = await loadNullifier('@worldcoin/idkit/standalone');
+for (const name of ['openRequest', 'openInviteCodeRequest', 'openSession'])
+  assert.equal(typeof standalone[name], 'function');
 const core = CORE_IMPORT;
 const hooks = HOOKS_IMPORT;
 if (hooks) { assert.equal(typeof hooks.useIDKitRequest, 'function'); assert.equal(hooks.configureIDKitRuntime, core.configureIDKitRuntime); }
@@ -52,7 +60,34 @@ const invite=await core.IDKit.requestWithInviteCode(config).preset(core.proofOfH
 assert.match(invite.connectorURI,/&c=[A-Z0-9]{6}&a=app_staging_test$/);
 assert.equal(typeof invite.expiresAt,'number');
 assert.equal(postCount,2);
-console.log('Packed FORMAT core/hooks: import, hashing, signing, bridge and invite PASS');
+const requireFromCore = require('node:module').createRequire(require.resolve('@worldcoin/idkit-core'));
+assert.throws(() => requireFromCore.resolve('whatwg-url'), {code:'MODULE_NOT_FOUND'});
+const browserCore = await loadNullifier('@worldcoin/idkit-core/browser');
+assert.equal(browserCore.configureIDKitRuntime, core.configureIDKitRuntime);
+for (const sdk of [core, browserCore]) {
+ for (const [bridge_url, app_id, origin] of ${JSON.stringify(bridgeUrlCases)}) {
+   const endpoints = [];
+   sdk.configureIDKitRuntime({fetch: async (url, init) => {
+     endpoints.push(url);
+     return new Response(JSON.stringify(init?.method === 'POST'
+       ? {request_id: ${JSON.stringify(opaqueRequestId)}}
+       : {status: 'initialized'}));
+   }});
+   const custom = await sdk.IDKit.request({...config, app_id, bridge_url}).preset(sdk.proofOfHuman());
+   assert.equal((await custom.pollOnce()).type, 'waiting_for_connection');
+   assert.deepEqual(endpoints, [origin + '/request', origin + ${JSON.stringify(serializedPollingPath)}]);
+ }
+ for (const [bridge_url, error] of [
+   ['http://bridge.example', /must use HTTPS/],
+   ['https://bridge.example:8443', /default port/],
+   ['https://bridge.example/path', /must not have a path/],
+   ['https://bridge.example?', /query parameters/],
+   ['https://bridge.example#', /fragment/],
+ ]) {
+   await assert.rejects(sdk.IDKit.request({...config, bridge_url}).preset(sdk.proofOfHuman()), error);
+ }
+}
+console.log('Packed FORMAT core/hooks: import, hashing, signing, custom bridge and invite PASS');
 `;
 writeFileSync(
   join(scratch, "smoke.cjs"),
