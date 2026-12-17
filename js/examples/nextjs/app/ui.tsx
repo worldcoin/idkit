@@ -700,6 +700,65 @@ async function fetchRpContext(
   };
 }
 
+/** Shows a ProveKit proof as its size instead of ~385 KB of base64. */
+function jsonWithoutProvekitProofs(value: unknown): string {
+  return JSON.stringify(
+    value,
+    (key, field) =>
+      key === "provekit_proof" && typeof field === "string"
+        ? `<${field.length.toLocaleString()} characters>`
+        : field,
+    2,
+  );
+}
+
+function ProvekitStatus({
+  result,
+  verifyResult,
+}: {
+  result: IDKitResult;
+  verifyResult: unknown;
+}) {
+  if (result.protocol_version !== "3.0") {
+    return null;
+  }
+  const portalResults = (
+    verifyResult as {
+      results?: { identifier: string; success: boolean; code?: string }[];
+    } | null
+  )?.results;
+
+  return (
+    <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
+      {result.responses.map((item, index) => {
+        if (item.provekit_proof === undefined) {
+          return (
+            <li key={index}>{item.identifier}: no ProveKit proof received</li>
+          );
+        }
+        const kilobytes = Math.round(item.provekit_proof.length / 1024);
+        const portalResult = portalResults?.find(
+          (entry) => entry.identifier === item.identifier,
+        );
+        // The Developer Portal only accepts an item that carries a ProveKit
+        // proof if both it and the Groth16 proof verify.
+        const verification =
+          portalResult === undefined
+            ? "not verified yet"
+            : portalResult.success
+              ? "✓ verified together with the Groth16 proof"
+              : `✗ rejected (${portalResult.code ?? "unknown error"})`;
+        return (
+          <li key={index}>
+            {item.identifier}: ProveKit proof received ({kilobytes} KB),{" "}
+            {verification}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 async function verifyProof(
   payload: IDKitResult,
   devPortalBaseUrl: string | undefined,
@@ -2307,8 +2366,12 @@ export function DemoClient(): ReactElement {
                     : "✗ Missing"}
               </p>
             )}
+          <ProvekitStatus
+            result={widgetIdkitResult}
+            verifyResult={widgetVerifyResult}
+          />
           <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-            {JSON.stringify(widgetIdkitResult, null, 2)}
+            {jsonWithoutProvekitProofs(widgetIdkitResult)}
           </pre>
         </>
       )}
