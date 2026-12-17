@@ -868,10 +868,15 @@ export function DemoClient(): ReactElement {
   // Keep this branch v4-only to avoid a legacy fallback being interpreted as
   // device-level when the request is document-scoped.
   // The Faux Issuer has no World ID 3.0 equivalent, so a legacy proof would not test it.
+  const isFauxIssuerRequest =
+    worldIdVersion === "4.0" &&
+    (v4CredentialType === "faux_issuer" ||
+      (v4CredentialType === "multi" &&
+        multiCredentials.includes("faux_issuer")));
   const shouldAllowLegacyProofs =
     !isMncGenesisConstraintsRequest &&
     !shouldCreateSession &&
-    v4CredentialType !== "faux_issuer";
+    !isFauxIssuerRequest;
 
   const requestConstraintsOrPreset:
     | { constraints: ConstraintNode }
