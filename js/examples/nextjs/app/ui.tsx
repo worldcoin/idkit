@@ -712,60 +712,29 @@ function jsonWithoutProvekitProofs(value: unknown): string {
   );
 }
 
-function ProvekitStatus({
-  result,
-  verifyResult,
-}: {
-  result: IDKitResult;
-  verifyResult: unknown;
-}) {
+function ProvekitStatus({ result }: { result: IDKitResult }) {
   if (result.protocol_version !== "3.0") {
     return null;
   }
-  const portalResults = (
-    verifyResult as {
-      results?: { identifier: string; success: boolean; code?: string }[];
-    } | null
-  )?.results;
-
   return (
     <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
-      {result.responses.map((item, index) => {
-        if (item.provekit_proof === undefined) {
-          return (
-            <li key={index}>{item.identifier}: no ProveKit proof received</li>
-          );
-        }
-        const kilobytes = Math.round(item.provekit_proof.length / 1024);
-        const portalResult = portalResults?.find(
-          (entry) => entry.identifier === item.identifier,
-        );
-        // The Developer Portal only accepts an item that carries a ProveKit
-        // proof if both it and the Groth16 proof verify.
-        const verification =
-          portalResult === undefined
-            ? "not verified yet"
-            : portalResult.success
-              ? "✓ verified together with the Groth16 proof"
-              : `✗ rejected (${portalResult.code ?? "unknown error"})`;
-        return (
-          <li key={index}>
-            {item.identifier}: ProveKit proof received ({kilobytes} KB),{" "}
-            {verification}
-          </li>
-        );
-      })}
+      {result.responses.map((item, index) => (
+        <li key={index}>
+          {item.identifier}:{" "}
+          {item.provekit_proof === undefined
+            ? "no ProveKit proof received"
+            : `ProveKit proof received (${Math.round(item.provekit_proof.length / 1024)} KB)`}
+        </li>
+      ))}
     </ul>
   );
 }
 
-/** Verifies through the Developer Portal; `onResponse` also gets the body of a rejection. */
 async function verifyProof(
   payload: IDKitResult,
   devPortalBaseUrl: string | undefined,
   acceptUnattestedSelfie: boolean,
-  onResponse: (body: unknown) => void,
-): Promise<void> {
+): Promise<unknown> {
   if (!RP_ID) {
     throw new Error("Missing NEXT_PUBLIC_RP_ID");
   }
@@ -789,10 +758,10 @@ async function verifyProof(
     payload: json,
   });
 
-  onResponse(json);
   if (!response.ok) {
     throw new Error(json.error ?? "Verification failed");
   }
+  return json;
 }
 
 export function DemoClient(): ReactElement {
@@ -2271,12 +2240,12 @@ export function DemoClient(): ReactElement {
             onSuccess={() => {}}
             handleVerify={async (result) => {
               setWidgetIdkitResult(result);
-              await verifyProof(
+              const verified = await verifyProof(
                 result,
                 overrideDevPortalBaseUrl,
                 acceptUnattestedSelfie,
-                setWidgetVerifyResult,
               );
+              setWidgetVerifyResult(verified);
             }}
             onError={handleWidgetError}
             environment={environment}
@@ -2298,12 +2267,12 @@ export function DemoClient(): ReactElement {
             onSuccess={() => {}}
             handleVerify={async (result) => {
               setWidgetIdkitResult(result);
-              await verifyProof(
+              const verified = await verifyProof(
                 result,
                 overrideDevPortalBaseUrl,
                 acceptUnattestedSelfie,
-                setWidgetVerifyResult,
               );
+              setWidgetVerifyResult(verified);
             }}
             onError={handleWidgetError}
             environment={environment}
@@ -2328,12 +2297,12 @@ export function DemoClient(): ReactElement {
           onSuccess={() => {}}
           handleVerify={async (result) => {
             setWidgetSessionResult(result);
-            await verifyProof(
+            const verified = await verifyProof(
               result as unknown as IDKitResult,
               overrideDevPortalBaseUrl,
               acceptUnattestedSelfie,
-              setWidgetVerifyResult,
             );
+            setWidgetVerifyResult(verified);
           }}
           onError={handleWidgetError}
           environment={environment}
@@ -2368,10 +2337,7 @@ export function DemoClient(): ReactElement {
                     : "✗ Missing"}
               </p>
             )}
-          <ProvekitStatus
-            result={widgetIdkitResult}
-            verifyResult={widgetVerifyResult}
-          />
+          <ProvekitStatus result={widgetIdkitResult} />
           <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
             {jsonWithoutProvekitProofs(widgetIdkitResult)}
           </pre>
