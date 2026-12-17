@@ -759,11 +759,13 @@ function ProvekitStatus({
   );
 }
 
+/** Verifies through the Developer Portal; `onResponse` also gets the body of a rejection. */
 async function verifyProof(
   payload: IDKitResult,
   devPortalBaseUrl: string | undefined,
   acceptUnattestedSelfie: boolean,
-): Promise<unknown> {
+  onResponse: (body: unknown) => void,
+): Promise<void> {
   if (!RP_ID) {
     throw new Error("Missing NEXT_PUBLIC_RP_ID");
   }
@@ -787,10 +789,10 @@ async function verifyProof(
     payload: json,
   });
 
+  onResponse(json);
   if (!response.ok) {
     throw new Error(json.error ?? "Verification failed");
   }
-  return json;
 }
 
 export function DemoClient(): ReactElement {
@@ -2269,12 +2271,12 @@ export function DemoClient(): ReactElement {
             onSuccess={() => {}}
             handleVerify={async (result) => {
               setWidgetIdkitResult(result);
-              const verified = await verifyProof(
+              await verifyProof(
                 result,
                 overrideDevPortalBaseUrl,
                 acceptUnattestedSelfie,
+                setWidgetVerifyResult,
               );
-              setWidgetVerifyResult(verified);
             }}
             onError={handleWidgetError}
             environment={environment}
@@ -2296,12 +2298,12 @@ export function DemoClient(): ReactElement {
             onSuccess={() => {}}
             handleVerify={async (result) => {
               setWidgetIdkitResult(result);
-              const verified = await verifyProof(
+              await verifyProof(
                 result,
                 overrideDevPortalBaseUrl,
                 acceptUnattestedSelfie,
+                setWidgetVerifyResult,
               );
-              setWidgetVerifyResult(verified);
             }}
             onError={handleWidgetError}
             environment={environment}
@@ -2326,12 +2328,12 @@ export function DemoClient(): ReactElement {
           onSuccess={() => {}}
           handleVerify={async (result) => {
             setWidgetSessionResult(result);
-            const verified = await verifyProof(
+            await verifyProof(
               result as unknown as IDKitResult,
               overrideDevPortalBaseUrl,
               acceptUnattestedSelfie,
+              setWidgetVerifyResult,
             );
-            setWidgetVerifyResult(verified);
           }}
           onError={handleWidgetError}
           environment={environment}
