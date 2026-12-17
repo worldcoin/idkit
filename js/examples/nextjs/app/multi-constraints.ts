@@ -19,6 +19,7 @@ export const MULTI_CREDENTIALS: readonly CredentialType[] = [
   "selfie",
   "passport",
   "mnc",
+  "faux_issuer",
 ];
 
 export const MULTI_COMBINATORS: readonly MultiCombinator[] = [
@@ -38,6 +39,7 @@ export const MULTI_CREDENTIAL_TO_NAME: Record<CredentialType, string> = {
   selfie: "Selfie",
   passport: "Passport",
   mnc: "MNC",
+  faux_issuer: "Faux",
 };
 
 export const MULTI_COMBINATOR_TO_NAME: Record<MultiCombinator, string> = {

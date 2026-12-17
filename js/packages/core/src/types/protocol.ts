@@ -1,6 +1,11 @@
 /** Public protocol DTOs. Checked against the native Rust conformance manifest and fixtures. */
 
-export type CredentialType = "proof_of_human" | "selfie" | "passport" | "mnc";
+export type CredentialType =
+  | "proof_of_human"
+  | "selfie"
+  | "passport"
+  | "mnc"
+  | "faux_issuer";
 
 export interface CredentialRequestType {
   type: CredentialType;
@@ -43,7 +48,7 @@ export interface ResponseItemV4 {
   proof: string[];
   /** RP-scoped nullifier (decimal) */
   nullifier: string;
-  /** Credential issuer schema ID (1=proof_of_human, 9303=passport, 9310=mnc) */
+  /** Credential issuer schema ID (1=proof_of_human, 128=faux_issuer, 9303=passport, 9310=mnc) */
   issuer_schema_id: number;
   /** Minimum expiration timestamp (unix seconds) */
   expires_at_min: number;
@@ -93,7 +98,7 @@ export interface ResponseItemSession {
   proof: string[];
   /** Session nullifier: 1st element is the session nullifier, 2nd is the generated action (decimal strings) */
   session_nullifier: string[];
-  /** Credential issuer schema ID (1=proof_of_human, 9303=passport, 9310=mnc) */
+  /** Credential issuer schema ID (1=proof_of_human, 128=faux_issuer, 9303=passport, 9310=mnc) */
   issuer_schema_id: number;
   /** Minimum expiration timestamp (unix seconds) */
   expires_at_min: number;

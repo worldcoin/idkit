@@ -35,6 +35,8 @@ pub enum CredentialType {
     Passport,
     /// MNC (My Number Card) credential
     Mnc,
+    /// Faux Issuer test credential, issued by the World ID protocol faux issuer
+    FauxIssuer,
 }
 
 impl CredentialType {
@@ -46,6 +48,7 @@ impl CredentialType {
             Self::Selfie => 11,
             Self::Passport => 9303,
             Self::Mnc => 9310,
+            Self::FauxIssuer => 128,
         }
     }
 
@@ -59,6 +62,7 @@ impl CredentialType {
             11 => Some(Self::Selfie),
             9303 => Some(Self::Passport),
             9310 => Some(Self::Mnc),
+            128 => Some(Self::FauxIssuer),
             _ => None,
         }
     }
@@ -1566,6 +1570,7 @@ mod tests {
         assert_eq!(CredentialType::Selfie.issuer_schema_id(), 11);
         assert_eq!(CredentialType::Passport.issuer_schema_id(), 9303);
         assert_eq!(CredentialType::Mnc.issuer_schema_id(), 9310);
+        assert_eq!(CredentialType::FauxIssuer.issuer_schema_id(), 128);
     }
 
     #[test]
@@ -1585,6 +1590,10 @@ mod tests {
         assert_eq!(
             CredentialType::from_issuer_schema_id(9310),
             Some(CredentialType::Mnc)
+        );
+        assert_eq!(
+            CredentialType::from_issuer_schema_id(128),
+            Some(CredentialType::FauxIssuer)
         );
         assert_eq!(CredentialType::from_issuer_schema_id(0), None);
         assert_eq!(CredentialType::from_issuer_schema_id(99), None);
