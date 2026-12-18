@@ -56,6 +56,7 @@ export const CREDENTIAL_SCHEMA_IDS = {
   selfie: 11,
   passport: 9303,
   mnc: 9310,
+  faux_issuer: 128,
 } as const;
 
 function signalBytes(
