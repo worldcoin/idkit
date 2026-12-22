@@ -15,14 +15,7 @@ import {
 import type { BuilderConfig, ConstraintNode, Preset } from "../types/protocol";
 import type { Status } from "../request";
 import type { DebugReportWithoutVersion } from "../lib/debug";
-import {
-  decodeBase64,
-  encodeBase64,
-  encrypt,
-  decrypt,
-  generateInviteCode,
-  deriveInviteCode,
-} from "../lib/crypto";
+import { decodeBase64, encodeBase64, encrypt, decrypt } from "../lib/crypto";
 import { fetchBridge, randomBytes, randomRequestId } from "../lib/runtime";
 
 export type RequestSelection =
@@ -95,17 +88,11 @@ export class BridgeRequest {
     private compiled: ReturnType<typeof compileRequest>,
     private key: Uint8Array,
     private id: string,
-    private code?: string,
-    private expiry?: number,
   ) {}
 
   requestId(): string {
     return this.id;
   }
-  expiresAt(): number {
-    return this.expiry!;
-  }
-
   connectUrl(): string {
     const environment =
       this.config.environment === "staging" ||
@@ -123,7 +110,6 @@ export class BridgeRequest {
     // Preserve the configured spelling, matching Rust BridgeUrl serialization.
     const bridge = this.config.bridge_url ?? DEFAULT_BRIDGE;
     if (bridge !== DEFAULT_BRIDGE) url += `&b=${escape(bridge)}`;
-    if (this.code) url += `&c=${this.code}&a=${escape(this.config.app_id)}`;
     return url;
   }
 
@@ -196,12 +182,10 @@ export class BridgeRequest {
 export async function createBridgeRequest(
   config: BuilderConfig,
   selection: RequestSelection,
-  inviteCode = false,
   options?: RequestOptions,
 ): Promise<BridgeRequest> {
   return withRequestTimeout(
-    (signal) =>
-      createBridgeRequestWithSignal(config, selection, inviteCode, signal),
+    (signal) => createBridgeRequestWithSignal(config, selection, signal),
     options,
   );
 }
@@ -209,96 +193,50 @@ export async function createBridgeRequest(
 async function createBridgeRequestWithSignal(
   config: BuilderConfig,
   selection: RequestSelection,
-  inviteCode: boolean,
   signal: AbortSignal,
 ): Promise<BridgeRequest> {
   config = normalizeBuilderConfig(config);
-  // Rust owns the selected constraints/preset before the first network await.
-  // Retain that compiled snapshot if an invite-code collision requires a retry.
-  const initial = compileRequest(config, selection, {
+  const compiled = compileRequest(config, selection, {
     requestId: randomRequestId(),
   });
-  for (let attempt = 0; attempt < (inviteCode ? 2 : 1); attempt++) {
-    if (signal.aborted) throw new Error("cancelled");
-    const compiled =
-      attempt === 0
-        ? initial
-        : {
-            ...initial,
-            payload: {
-              ...initial.payload,
-              ...(initial.payload.proof_request == null
-                ? {}
-                : {
-                    proof_request: {
-                      ...(initial.payload.proof_request as Record<
-                        string,
-                        unknown
-                      >),
-                      id: randomRequestId(),
-                    },
-                  }),
-            },
-          };
-    const code = inviteCode ? generateInviteCode() : undefined;
-    const derived = code ? deriveInviteCode(code) : undefined;
-    const key = derived?.key ?? randomBytes(32);
-    const iv = randomBytes(12);
-    const payload = encrypt(
-      key,
-      iv,
-      encodeUtf8(JSON.stringify(compiled.payload)),
-    );
-    const response = await fetchBridge(
-      endpoint(config.bridge_url ?? DEFAULT_BRIDGE, "/request"),
-      {
-        signal,
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          iv: encodeBase64(iv),
-          payload: encodeBase64(payload),
-          ...(derived ? { request_id: derived.index } : {}),
-        }),
-      },
-    );
-    if (inviteCode && response.status === 409) {
-      if (attempt === 0) continue;
-      throw new Error(
-        "invite-code index collision after retries — bridge or entropy budget misconfigured",
-      );
-    }
-    if (!response.ok) {
-      const details = await response.text().catch(() => "");
-      throw new Error(
-        `Bridge request failed with status ${response.status}: ${details || "no error details"}`,
-      );
-    }
-    const body: unknown = await readBridgeJson(response);
-    if (
-      !body ||
-      typeof body !== "object" ||
-      !("request_id" in body) ||
-      typeof body.request_id !== "string"
-    )
-      throw new Error("unexpected_response");
-    assertUniqueJsonFields(body, ["request_id"]);
-    validateWireStrings(Object.keys(body));
-    validateWireStrings(body.request_id);
-    if (derived && body.request_id !== derived.index)
-      throw new Error(
-        `Bridge echoed mismatched request_id (sent ${derived.index}, got ${body.request_id})`,
-      );
-    return new BridgeRequest(
-      config,
-      compiled,
-      key,
-      body.request_id,
-      code,
-      code ? Math.floor(Date.now() / 1000) + 900 : undefined,
+  if (signal.aborted) throw new Error("cancelled");
+  const key = randomBytes(32);
+  const iv = randomBytes(12);
+  const payload = encrypt(
+    key,
+    iv,
+    encodeUtf8(JSON.stringify(compiled.payload)),
+  );
+  const response = await fetchBridge(
+    endpoint(config.bridge_url ?? DEFAULT_BRIDGE, "/request"),
+    {
+      signal,
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        iv: encodeBase64(iv),
+        payload: encodeBase64(payload),
+      }),
+    },
+  );
+  if (!response.ok) {
+    const details = await response.text().catch(() => "");
+    throw new Error(
+      `Bridge request failed with status ${response.status}: ${details || "no error details"}`,
     );
   }
-  throw new Error("Bridge request failed");
+  const body: unknown = await readBridgeJson(response);
+  if (
+    !body ||
+    typeof body !== "object" ||
+    !("request_id" in body) ||
+    typeof body.request_id !== "string"
+  )
+    throw new Error("unexpected_response");
+  assertUniqueJsonFields(body, ["request_id"]);
+  validateWireStrings(Object.keys(body));
+  validateWireStrings(body.request_id);
+  return new BridgeRequest(config, compiled, key, body.request_id);
 }
 
 /** Production poll decoding, also executed by the native differential test harness. */

@@ -862,48 +862,6 @@ impl IDKitBuilderWasm {
             }))
         })
     }
-
-    /// Creates an invite-code mode `BridgeConnection` with the given constraints (WDP-73).
-    #[wasm_bindgen(js_name = constraintsWithInviteCode)]
-    pub fn constraints_with_invite_code(self, constraints_json: JsValue) -> js_sys::Promise {
-        let config = self.config;
-        future_to_promise(async move {
-            let constraints: ConstraintNode = serde_wasm_bindgen::from_value(constraints_json)
-                .map_err(|e| JsValue::from_str(&format!("Invalid constraints: {e}")))?;
-
-            let params = config
-                .to_params(Some(constraints))
-                .map_err(|e| JsValue::from_str(&e))?;
-            let connection = crate::bridge::BridgeConnection::create_for_invite_code(params)
-                .await
-                .map_err(|e| JsValue::from_str(&format!("Failed: {e}")))?;
-
-            Ok(JsValue::from(IDKitInviteCodeRequest {
-                inner: Rc::new(connection),
-            }))
-        })
-    }
-
-    /// Creates an invite-code mode `BridgeConnection` from a preset (WDP-73).
-    #[wasm_bindgen(js_name = presetWithInviteCode)]
-    pub fn preset_with_invite_code(self, preset_json: JsValue) -> js_sys::Promise {
-        let config = self.config;
-        future_to_promise(async move {
-            let preset: Preset = serde_wasm_bindgen::from_value(preset_json)
-                .map_err(|e| JsValue::from_str(&format!("Invalid preset: {e}")))?;
-
-            let params = config
-                .to_params_from_preset(preset)
-                .map_err(|e| JsValue::from_str(&e))?;
-            let connection = crate::bridge::BridgeConnection::create_for_invite_code(params)
-                .await
-                .map_err(|e| JsValue::from_str(&format!("Failed: {e}")))?;
-
-            Ok(JsValue::from(IDKitInviteCodeRequest {
-                inner: Rc::new(connection),
-            }))
-        })
-    }
 }
 
 /// Entry point for creating `IDKit` requests (WASM)
@@ -1074,93 +1032,6 @@ impl IDKitRequest {
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Invite-code mode WASM wrapper (WDP-73)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Invite-code mode bridge session.
-///
-/// Sibling to `IDKitRequest` for the URL/QR path. Method names mirror the URL
-/// wrapper exactly so adopters writing a code-mode integration write the same
-/// poll loop they wrote in URL mode — only the constructor and the
-/// displayable `code()` differ.
-#[wasm_bindgen]
-pub struct IDKitInviteCodeRequest {
-    #[wasm_bindgen(skip)]
-    inner: Rc<crate::BridgeConnection>,
-}
-
-#[wasm_bindgen]
-impl IDKitInviteCodeRequest {
-    /// Returns the connector URL the RP should display to the user.
-    ///
-    /// This is the same URL shape the URL/QR mode produces, with two extra
-    /// query params (`c=<canonical_code>`, `a=<app_id>`) the `world.org/verify`
-    /// landing page uses to render an invite-code-aware view.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the request state is invalid.
-    #[wasm_bindgen(js_name = connectUrl)]
-    pub fn connect_url(&self) -> Result<String, JsValue> {
-        Ok(self.inner.connect_url())
-    }
-
-    /// Unix-seconds expiry of the unredeemed code.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the request state is invalid.
-    #[wasm_bindgen(js_name = expiresAt)]
-    pub fn expires_at(&self) -> Result<f64, JsValue> {
-        #[allow(clippy::cast_precision_loss)]
-        Ok(self
-            .inner
-            .code_expires_at()
-            .expect("invite-code wrapper always has code_expires_at populated") as f64)
-    }
-
-    /// Returns the request ID for this request.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the request state is invalid.
-    #[wasm_bindgen(js_name = requestId)]
-    pub fn request_id(&self) -> Result<String, JsValue> {
-        Ok(self.inner.request_id().to_string())
-    }
-
-    /// Polls the bridge for the current status (non-blocking).
-    ///
-    /// Mirrors `IDKitRequest::pollForStatus` exactly — same status shape,
-    /// same close semantics. Adopters use the same poll loop they wrote for
-    /// URL mode.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the request has been closed or the poll fails.
-    #[wasm_bindgen(js_name = pollForStatus)]
-    pub fn poll_for_status(&self) -> js_sys::Promise {
-        let inner = self.inner.clone();
-
-        future_to_promise(async move {
-            let status = poll_shared_inner(inner).await?;
-            status_to_js_value(&status)
-        })
-    }
-
-    /// Returns the latest debug report snapshot for this invite-code request.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if report serialization fails.
-    #[wasm_bindgen(js_name = getDebugReport)]
-    pub fn get_debug_report(&self) -> Result<JsValue, JsValue> {
-        let report = self.inner.get_debug_report();
-        debug_report_to_js_value(&report)
-    }
-}
-
 async fn poll_shared_inner(request: Rc<crate::BridgeConnection>) -> Result<crate::Status, JsValue> {
     let result = request.poll_for_status().await;
 
@@ -1169,7 +1040,7 @@ async fn poll_shared_inner(request: Rc<crate::BridgeConnection>) -> Result<crate
 
 /// Converts a Rust `Status` to a plain JS object via
 /// `serialize_maps_as_objects(true)` so JS sees `{ type: "..." }` instead of a
-/// `Map`. Pulled out so both URL/QR and invite-code wrappers can reuse it.
+/// `Map`.
 fn status_to_js_value(status: &crate::Status) -> Result<JsValue, JsValue> {
     let ser = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
 

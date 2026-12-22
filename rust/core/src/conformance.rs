@@ -106,7 +106,6 @@ pub(crate) struct ConnectionContext {
     pub bridge_url: Option<String>,
     pub override_connect_base_url: Option<String>,
     pub return_to: Option<String>,
-    pub invite_code: Option<String>,
 }
 
 impl Default for ConnectionContext {
@@ -126,7 +125,6 @@ impl Default for ConnectionContext {
             bridge_url: None,
             override_connect_base_url: None,
             return_to: None,
-            invite_code: None,
         }
     }
 }
@@ -246,28 +244,16 @@ fn create_connection(
         .enable_all()
         .build()
         .map_err(|error| invalid(format!("Failed to create oracle runtime: {error}")))?;
-    let connection = if input
-        .get("invite_code")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
-        runtime.block_on(bridge::BridgeConnection::create_for_invite_code(params))?
-    } else {
-        runtime.block_on(bridge::BridgeConnection::create(params))?
-    };
+    let connection = runtime.block_on(bridge::BridgeConnection::create(params))?;
     Ok((runtime, connection))
 }
 
 fn connection_json(connection: &bridge::BridgeConnection) -> Value {
-    let mut result = json!({
+    json!({
         "connector_uri":connection.connect_url(),
         "request_id":connection.request_id(),
         "debug_report":connection.get_debug_report(),
-    });
-    if let Some(expires_at) = connection.code_expires_at() {
-        result["expires_at"] = json!(expires_at);
-    }
-    result
+    })
 }
 
 fn create(input: &Value) -> Result<Value, Failure> {
@@ -414,23 +400,6 @@ pub fn execute(input: &Value) -> Result<Value, Failure> {
         "base64_encode" => Ok(json!(crypto::base64_encode(&bytes(input, "input_hex")?))),
         "base64_decode" => {
             Ok(json!({"bytes_hex":hex::encode(crypto::base64_decode(string(input, "value")?)?)}))
-        }
-        "invite_derive" => {
-            let code = string(input, "code")?;
-            Ok(
-                json!({"index":crypto::hkdf_invite_index_hex(code), "key_hex":hex::encode(crypto::hkdf_invite_key(code))}),
-            )
-        }
-        "invite_parse" => {
-            let code = crypto::invite_code::parse_invite_code(string(input, "code")?)
-                .map_err(|error| invalid(format!("{error:?}")))?;
-            Ok(json!(code))
-        }
-        "invite_generate" => {
-            let entropy: [u8; 5] = bytes(input, "entropy_hex")?
-                .try_into()
-                .map_err(|_| invalid("invite code entropy must be 5 bytes"))?;
-            Ok(json!(crypto::invite_code::code_from_entropy(entropy)))
         }
         "constraints" => {
             let constraints: crate::ConstraintNode = decode(input, "constraints")?;

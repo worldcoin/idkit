@@ -38,7 +38,6 @@ describe("headless hooks entry", () => {
     });
     expect(imports).toEqual(new Set(["react", "@worldcoin/idkit-core"]));
     expect(module.exports.useIDKitRequest).toBeTypeOf("function");
-    expect(module.exports.useIDKitInviteCodeRequest).toBeTypeOf("function");
     expect(module.exports.useIDKitSession).toBeTypeOf("function");
     expect(module.exports.IDKitRequestWidget).toBeUndefined();
   });

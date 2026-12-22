@@ -16,13 +16,6 @@ enum SampleConnectUrlMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum SampleMode: String, CaseIterable, Identifiable {
-    case connectUrl = "connect URL"
-    case inviteCode = "invite code"
-
-    var id: String { rawValue }
-}
-
 enum SampleLegacyPreset: String, CaseIterable, Identifiable {
     case orb
     case secureDocument = "secure document"
@@ -64,23 +57,13 @@ struct ContentView: View {
         if model.isLoading {
             return "Generating..."
         }
-        switch model.mode {
-        case .connectUrl: return "Generate Connector URL"
-        case .inviteCode: return "Generate Invite Code"
-        }
+        return "Generate Connector URL"
     }
 
     var body: some View {
         NavigationView {
             Form {
                 Section("Request") {
-                    Picker("Mode", selection: $model.mode) {
-                        ForEach(SampleMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-
                     TextField("App ID", text: $model.appId)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
@@ -103,14 +86,12 @@ struct ContentView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    if model.mode == .connectUrl {
-                        Picker("Connect URL mode", selection: $model.connectUrlMode) {
-                            ForEach(SampleConnectUrlMode.allCases) { mode in
-                                Text(mode.rawValue).tag(mode)
-                            }
+                    Picker("Connect URL mode", selection: $model.connectUrlMode) {
+                        ForEach(SampleConnectUrlMode.allCases) { mode in
+                            Text(mode.rawValue).tag(mode)
                         }
-                        .pickerStyle(.segmented)
                     }
+                    .pickerStyle(.segmented)
 
                     Picker("Preset", selection: $model.legacyPreset) {
                         ForEach(SampleLegacyPreset.allCases) { preset in
@@ -148,32 +129,6 @@ struct ContentView: View {
                     }.buttonStyle(.borderless) // This is necessary to prevent the entire section from forwarding tap gestures to the first button in the Section.
                 }
 
-                if model.mode == .inviteCode, let code = model.inviteCode {
-                    Section("Invite Code") {
-                        HStack {
-                            Text(code)
-                                .font(.title.monospaced())
-                                .textSelection(.enabled)
-                            Spacer()
-                            Button("", systemImage: "clipboard") {
-                                UIPasteboard.general.string = code
-                            }
-                        }
-                    }.buttonStyle(.borderless)
-                }
-
-                if model.mode == .inviteCode, let expiresAt = model.codeExpiresAt {
-                    Section("Code Expiry") {
-                        HStack {
-                            Text("Expires")
-                            Spacer()
-                            Text(expiresAt, style: .relative)
-                                .foregroundStyle(.secondary)
-                        }
-                        .font(.footnote)
-                    }
-                }
-
                 Section("Logs") {
                     ScrollView {
                         Text(model.logs)
@@ -200,10 +155,7 @@ final class SampleModel: ObservableObject {
     @Published var environment: SampleEnvironment = .production
     @Published var connectUrlMode: SampleConnectUrlMode = .standard
     @Published var legacyPreset: SampleLegacyPreset = .orb
-    @Published var mode: SampleMode = .connectUrl
     @Published var connectorURL: URL?
-    @Published var inviteCode: String?
-    @Published var codeExpiresAt: Date?
     @Published var logs = ""
     @Published var isLoading = false
 
@@ -213,7 +165,6 @@ final class SampleModel: ObservableObject {
 
     private let session = URLSession.shared
     private var pendingRequest: IDKitRequest?
-    private var pendingInviteCodeRequest: IDKitInviteCodeRequest?
     private var completionTask: Task<Void, Never>?
     private var pollingRequestID: String?
     private var deepLinkReceivedForPendingRequest = false
@@ -262,54 +213,22 @@ final class SampleModel: ObservableObject {
             let builder = IDKit.request(config: config)
             let preset = legacyPreset.toPreset(signal: signal)
 
-            switch mode {
-            case .connectUrl:
-                let request = try builder.preset(preset)
+            let request = try builder.preset(preset)
 
-                completionTask?.cancel()
-                connectorURL = request.connectorURL
-                inviteCode = nil
-                codeExpiresAt = nil
-                pendingRequest = request
-                pendingInviteCodeRequest = nil
-                deepLinkReceivedForPendingRequest = false
+            completionTask?.cancel()
+            connectorURL = request.connectorURL
+            pendingRequest = request
+            deepLinkReceivedForPendingRequest = false
 
-                print("IDKit connector URL: \(request.connectorURL.absoluteString)")
-                log("Using legacy preset: \(legacyPreset.rawValue)")
-                log("Generated request ID: \(request.requestID.uuidString)")
-                log("Configured return_to callback: \(returnToURL)")
-                startPolling(
-                    requestID: request.requestID.uuidString,
-                    reason: "request generation",
-                    pollOnce: { await request.pollStatusOnce() }
-                )
-
-            case .inviteCode:
-                let request = try builder.presetWithInviteCode(preset)
-
-                completionTask?.cancel()
-                // Both modes now expose a `connectorURL` — invite-code mode's
-                // URL has `&c=<code>&a=<app_id>` appended so world.org/verify
-                // renders the landing page rather than redirecting into World
-                // App. The shared "Connector URL" Section displays it.
-                connectorURL = request.connectorURL
-                inviteCode = URLComponents(url: request.connectorURL, resolvingAgainstBaseURL: false)?
-                    .queryItems?.first(where: { $0.name == "c" })?.value
-                codeExpiresAt = request.expiresAt
-                pendingRequest = nil
-                pendingInviteCodeRequest = request
-                deepLinkReceivedForPendingRequest = false
-
-                print("IDKit invite-code URL: \(request.connectorURL.absoluteString)")
-                log("Using preset: \(legacyPreset.rawValue)")
-                log("Generated request ID: \(request.requestID)")
-                log("Verify URL expires \(ISO8601DateFormatter().string(from: request.expiresAt))")
-                startPolling(
-                    requestID: request.requestID,
-                    reason: "invite code generation",
-                    pollOnce: { await request.pollStatusOnce() }
-                )
-            }
+            print("IDKit connector URL: \(request.connectorURL.absoluteString)")
+            log("Using legacy preset: \(legacyPreset.rawValue)")
+            log("Generated request ID: \(request.requestID.uuidString)")
+            log("Configured return_to callback: \(returnToURL)")
+            startPolling(
+                requestID: request.requestID.uuidString,
+                reason: "request generation",
+                pollOnce: { await request.pollStatusOnce() }
+            )
         } catch {
             log("Error: \(error.localizedDescription)")
         }
@@ -388,7 +307,6 @@ final class SampleModel: ObservableObject {
                         }
 
                         pendingRequest = nil
-                        pendingInviteCodeRequest = nil
                         deepLinkReceivedForPendingRequest = false
 
                         do {

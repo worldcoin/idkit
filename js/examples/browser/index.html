@@ -188,32 +188,6 @@
         overflow-wrap: anywhere;
       }
 
-      #codeDisplay {
-        font-family: monospace;
-        font-size: 13px;
-        padding: 12px 14px;
-        background: var(--button-bg);
-        border-radius: 6px;
-        word-break: break-all;
-        overflow-wrap: anywhere;
-        line-height: 1.5;
-        user-select: all;
-      }
-
-      .copy-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-top: 10px;
-        min-width: 0;
-      }
-
-      .copy-row button {
-        margin: 0;
-        padding: 6px 12px;
-        font-size: 13px;
-      }
-
       body > div {
         display: flex;
         flex-wrap: wrap;
@@ -264,14 +238,8 @@
           overflow-wrap: anywhere;
         }
 
-        body > div > button,
-        .copy-row button {
+        body > div > button {
           flex: 1 1 100%;
-        }
-
-        .copy-row {
-          align-items: stretch;
-          flex-wrap: wrap;
         }
       }
     </style>
@@ -341,10 +309,6 @@
         </small>
       </div>
       <div class="config-row">
-        <label for="cfgUseInviteCode">Use invite code</label>
-        <input type="checkbox" id="cfgUseInviteCode" />
-      </div>
-      <div class="config-row">
         <label>IDKit script</label>
         <code id="cfgCdnUrl"></code>
       </div>
@@ -362,24 +326,6 @@
       <h3>Scan with World App</h3>
       <p id="qrUrl"></p>
       <div id="qrCode"></div>
-    </section>
-
-    <section id="code" hidden>
-      <h3>Open this URL on your phone</h3>
-      <div id="codeDisplay"></div>
-      <div class="copy-row">
-        <button id="copyCodeUrl">Copy URL</button>
-        <span id="copyStatus" style="opacity: 0.6; font-size: 13px"></span>
-      </div>
-      <p id="codeExpiry"></p>
-      <p id="codeRequestId"></p>
-      <p>
-        Cross-device flow — open the URL on your phone (the
-        <code>world.org/verify</code> landing page reads the <code>c</code> and
-        <code>a</code> query params and renders the invite-code view). Full
-        round-trip requires wallet-bridge APP-9425 deployed at the configured
-        bridge URL.
-      </p>
     </section>
 
     <section id="status" hidden>
@@ -502,40 +448,18 @@
       const qrDiv = document.getElementById("qr");
       const qrUrl = document.getElementById("qrUrl");
       const qrCode = document.getElementById("qrCode");
-      const codeDiv = document.getElementById("code");
-      const codeDisplay = document.getElementById("codeDisplay");
-      const codeExpiry = document.getElementById("codeExpiry");
-      const codeRequestId = document.getElementById("codeRequestId");
-      const copyCodeUrlButton = document.getElementById("copyCodeUrl");
-      const copyStatus = document.getElementById("copyStatus");
-
-      copyCodeUrlButton.addEventListener("click", async () => {
-        const url = codeDisplay.textContent;
-        if (!url) return;
-        try {
-          await navigator.clipboard.writeText(url);
-          copyStatus.textContent = "Copied!";
-        } catch {
-          copyStatus.textContent = "Copy failed — select the URL manually.";
-        }
-        setTimeout(() => {
-          copyStatus.textContent = "";
-        }, 2000);
-      });
       const statusDiv = document.getElementById("status");
       const statusText = document.getElementById("statusText");
       const resultDiv = document.getElementById("result");
       const resultData = document.getElementById("resultData");
       const errorDiv = document.getElementById("error");
       const errorText = document.getElementById("errorText");
-      const useInviteCodeToggle = document.getElementById("cfgUseInviteCode");
       const cdnUrl = document.getElementById("cfgCdnUrl");
 
       cdnUrl.textContent = IDKIT_SCRIPT_URL;
 
       const hideAll = () => {
         qrDiv.hidden = true;
-        codeDiv.hidden = true;
         statusDiv.hidden = true;
         resultDiv.hidden = true;
         errorDiv.hidden = true;
@@ -563,7 +487,6 @@
 
       // Function to verify with World ID using the new IDKit.request().constraints() API
       async function startVerification(presetName) {
-        let countdownInterval = null;
         try {
           hideAll();
 
@@ -590,7 +513,6 @@
 
           statusText.textContent = "Creating verification request...";
 
-          const useInviteCode = useInviteCodeToggle.checked;
           const preset = createPreset(presetName);
           const requestConfig = {
             app_id: getAppId(),
@@ -602,62 +524,25 @@
             override_connect_base_url: getConnectBaseUrl(),
           };
 
-          let request;
-          if (useInviteCode) {
-            // Create an invite-code request using the builder pattern
-            request = await idkit
-              .requestWithInviteCode(requestConfig)
-              .preset(preset);
+          // Create a new request using the builder pattern
+          const request = await idkit.request(requestConfig).preset(preset);
 
-            // The URL is the same connector URL the URL/QR mode produces, with
-            // `&c=<code>&a=<app_id>` appended. The world.org/verify landing
-            // page reads those params and renders the appropriate view.
-            const url = request.connectorURI;
-            console.log("Verify URL:", url, "request_id:", request.requestId);
+          // Get the connector URL from the request
+          const url = request.connectorURI;
+          console.log("Connect URL:", url);
 
-            codeDisplay.textContent = url;
-            codeRequestId.textContent = `Request ID: ${request.requestId}`;
+          qrDiv.hidden = false;
+          qrUrl.textContent = url;
 
-            const updateCountdown = () => {
-              const remaining = Math.max(
-                0,
-                Math.floor(request.expiresAt - Date.now() / 1000),
-              );
-              codeExpiry.textContent = `Expires in ${remaining}s`;
-            };
-            updateCountdown();
-            countdownInterval = setInterval(updateCountdown, 1000);
+          qrCode.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(url)}" alt="QR Code">`;
 
-            qrDiv.hidden = true;
-            codeDiv.hidden = false;
-
-            statusText.textContent = "Waiting for user to open verify URL...";
-          } else {
-            // Create a new request using the builder pattern
-            request = await idkit.request(requestConfig).preset(preset);
-
-            // Get the connector URL from the request
-            const url = request.connectorURI;
-            console.log("Connect URL:", url);
-
-            qrDiv.hidden = false;
-            qrUrl.textContent = url;
-
-            qrCode.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(url)}" alt="QR Code">`;
-
-            statusText.textContent = "Waiting for scan...";
-          }
+          statusText.textContent = "Waiting for scan...";
 
           // Poll until completion
           const completion = await request.pollUntilCompletion({
             pollInterval: 2000, // Poll every 2 seconds
             timeout: 120000, // 2 minute timeout
           });
-
-          if (countdownInterval) {
-            clearInterval(countdownInterval);
-            countdownInterval = null;
-          }
 
           if (!completion.success) {
             throw new Error(`Verification failed: ${completion.error}`);
@@ -682,14 +567,9 @@
 
           statusDiv.hidden = true;
           qrDiv.hidden = true;
-          codeDiv.hidden = true;
           resultDiv.hidden = false;
           resultData.innerHTML = formatVerifyResult(verifyResult);
         } catch (error) {
-          if (countdownInterval) {
-            clearInterval(countdownInterval);
-            countdownInterval = null;
-          }
           console.error("Verification error:", error);
           hideAll();
           errorDiv.hidden = false;

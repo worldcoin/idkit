@@ -1,7 +1,4 @@
-import type {
-  IDKitInviteCodeRequestHookConfig,
-  IDKitRequestHookConfig,
-} from "./request";
+import type { IDKitRequestHookConfig } from "./request";
 import type { IDKitSessionHookConfig } from "./session";
 import type {
   IDKitDebugReport,
@@ -39,9 +36,6 @@ type ConnectorLinkProps = {
 export type IDKitRequestWidgetProps = IDKitRequestHookConfig &
   WidgetSharedProps<IDKitResult> &
   ConnectorLinkProps;
-
-export type IDKitInviteCodeRequestWidgetProps =
-  IDKitInviteCodeRequestHookConfig & WidgetSharedProps<IDKitResult>;
 
 export type IDKitSessionWidgetProps = IDKitSessionHookConfig &
   WidgetSharedProps<IDKitResultSession> &

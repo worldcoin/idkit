@@ -145,11 +145,6 @@ async function beforeDeadline<T>(
   }
 }
 
-/**
- * Shared poll loop. Used by both URL-mode and invite-code-mode request impls;
- * the loop body is identical between the two paths because the bridge
- * `Status` shape is mode-agnostic.
- */
 async function pollUntilCompletionLoop(
   pollOnce: (options: RequestOptions) => Promise<Status>,
   options?: WaitOptions,
@@ -248,76 +243,6 @@ class IDKitRequestImpl implements IDKitRequest {
 
   get connectorURI(): string {
     return this._connectorURI;
-  }
-
-  get requestId(): string {
-    return this._requestId;
-  }
-
-  async pollOnce(options?: RequestOptions): Promise<Status> {
-    return (await this.bridgeRequest.pollForStatus(options)) as Status;
-  }
-
-  pollUntilCompletion(options?: WaitOptions): Promise<IDKitCompletionResult> {
-    return pollUntilCompletionLoop(
-      (pollOptions) => this.pollOnce(pollOptions),
-      options,
-    );
-  }
-
-  getDebugReport(): IDKitDebugReport {
-    return getBridgeDebugReport(this.bridgeRequest);
-  }
-}
-
-/**
- * An invite-code mode World ID verification request (WDP-73).
- *
- * Sibling shape to {@link IDKitRequest}, but discovery happens through a
- * URL pointing at the `world.org/verify` landing page (which displays the
- * code for the user to type into World App). The polling lifecycle is
- * byte-identical to URL mode — same `Status`, same `IDKitCompletionResult` —
- * so adopters write the same poll loop.
- */
-export interface IDKitInviteCodeRequest {
-  /** URL to display to the user. Same shape as URL/QR mode's `connectorURI` with `&c=<code>&a=<app_id>` appended. */
-  readonly connectorURI: string;
-  /** Unix-seconds expiry of the unredeemed code. After this point bridge will reject the redeem. */
-  readonly expiresAt: number;
-  /** Unique request ID for this verification */
-  readonly requestId: string;
-  /** Poll once for current status (for manual polling) */
-  pollOnce(options?: RequestOptions): Promise<Status>;
-  /** Poll continuously until completion or timeout */
-  pollUntilCompletion(options?: WaitOptions): Promise<IDKitCompletionResult>;
-  /** Debug report for the latest request state. Always available, independent of debug mode. */
-  getDebugReport(): IDKitDebugReport;
-}
-
-/**
- * Internal invite-code request implementation (bridge only — code mode
- * has no in-app native postMessage path by design; the user is on a different
- * device than World App).
- */
-class IDKitInviteCodeRequestImpl implements IDKitInviteCodeRequest {
-  private bridgeRequest: BridgeRequest;
-  private _connectorURI: string;
-  private _expiresAt: number;
-  private _requestId: string;
-
-  constructor(bridgeRequest: BridgeRequest) {
-    this.bridgeRequest = bridgeRequest;
-    this._connectorURI = bridgeRequest.connectUrl();
-    this._expiresAt = bridgeRequest.expiresAt();
-    this._requestId = bridgeRequest.requestId();
-  }
-
-  get connectorURI(): string {
-    return this._connectorURI;
-  }
-
-  get expiresAt(): number {
-    return this._expiresAt;
   }
 
   get requestId(): string {
@@ -725,7 +650,6 @@ class IDKitBuilder {
     const request = await createBridgeRequest(
       this.config,
       { constraints },
-      false,
       options,
     );
     return new IDKitRequestImpl(request);
@@ -809,86 +733,8 @@ class IDKitBuilder {
     }
 
     // Bridge path
-    const request = await createBridgeRequest(
-      this.config,
-      { preset },
-      false,
-      options,
-    );
+    const request = await createBridgeRequest(this.config, { preset }, options);
     return new IDKitRequestImpl(request);
-  }
-}
-
-/**
- * Builder for invite-code mode requests (WDP-73).
- *
- * Code mode is bridge-only by definition: the user is on a different device
- * than World App (e.g. desktop browser ↔ phone), so there's no in-app native
- * postMessage path to branch on. This builder skips the `isInWorldApp()`
- * check that {@link IDKitBuilder} performs.
- */
-class IDKitInviteCodeBuilder {
-  private config: BuilderConfig;
-
-  constructor(config: BuilderConfig) {
-    this.config = {
-      ...config,
-      rp_context: config.rp_context && { ...config.rp_context },
-    };
-  }
-
-  /**
-   * Creates an invite-code mode IDKit request with the given constraints.
-   *
-   * @param constraints - Constraint tree (CredentialRequest or any/all/enumerate combinators)
-   * @returns A new IDKitInviteCodeRequest instance
-   *
-   * @example
-   * ```typescript
-   * const request = await IDKit.requestWithInviteCode({ app_id, action, rp_context, allow_legacy_proofs: false })
-   *   .constraints(any(CredentialRequest('proof_of_human'), CredentialRequest('selfie')));
-   * displayLink(request.connectorURI);
-   * ```
-   */
-  async constraints(
-    constraints: ConstraintNode,
-    options?: RequestOptions,
-  ): Promise<IDKitInviteCodeRequest> {
-    const request = await createBridgeRequest(
-      this.config,
-      { constraints },
-      true,
-      options,
-    );
-    return new IDKitInviteCodeRequestImpl(request);
-  }
-
-  /**
-   * Creates an invite-code mode IDKit request from a preset.
-   *
-   * @param preset - A preset object from orbLegacy(), secureDocumentLegacy(), documentLegacy(), selfieCheckLegacy(), selfieCheck(), deviceLegacy(), proofOfHuman(), or passport()
-   * @returns A new IDKitInviteCodeRequest instance
-   */
-  async preset(
-    preset: Preset,
-    options?: RequestOptions,
-  ): Promise<IDKitInviteCodeRequest> {
-    if (
-      this.config.type === "createSession" ||
-      this.config.type === "proveSession"
-    ) {
-      throw new Error(
-        "Presets are not supported for session flows. Use .constraints() instead.",
-      );
-    }
-
-    const request = await createBridgeRequest(
-      this.config,
-      { preset },
-      true,
-      options,
-    );
-    return new IDKitInviteCodeRequestImpl(request);
   }
 }
 
@@ -977,77 +823,6 @@ function createRequestForNamespace(
 
 export function createRequest(config: IDKitRequestConfig): IDKitBuilder {
   return createRequestForNamespace(config, CORE_NAMESPACE_OPTIONS);
-}
-
-/**
- * Creates an invite-code mode IDKit request builder (WDP-73).
- *
- * Sibling entry point to {@link createRequest}. Validates the same required
- * fields, returns a {@link IDKitInviteCodeBuilder} whose `.constraints()` /
- * `.preset()` methods produce {@link IDKitInviteCodeRequest} handles.
- *
- * @example
- * ```typescript
- * const request = await IDKit.requestWithInviteCode({
- *   app_id: 'app_staging_xxxxx',
- *   action: 'my-action',
- *   rp_context: { ... },
- *   allow_legacy_proofs: false,
- * }).constraints(any(CredentialRequest('proof_of_human'), CredentialRequest('selfie')));
- *
- * displayLink(request.connectorURI);          // user opens this URL on their phone
- * const proof = await request.pollUntilCompletion();
- * ```
- */
-function createRequestWithInviteCodeForNamespace(
-  config: IDKitRequestConfig,
-  options: IDKitNamespaceOptions,
-): IDKitInviteCodeBuilder {
-  // Validate required fields — mirror createRequest exactly so integrators
-  // don't get different validation between the two paths.
-  if (!config.app_id) {
-    throw new Error("app_id is required");
-  }
-  if (config.action === undefined || config.action === null) {
-    throw new Error("action is required");
-  }
-  if (!config.rp_context) {
-    throw new Error(
-      "rp_context is required. Generate it on your backend using signRequest().",
-    );
-  }
-  if (typeof config.allow_legacy_proofs !== "boolean") {
-    throw new Error(
-      "allow_legacy_proofs is required. Set to true to accept v3 proofs during migration, " +
-        "or false to only accept v4 proofs.",
-    );
-  }
-
-  return new IDKitInviteCodeBuilder({
-    type: "request",
-    app_id: config.app_id,
-    package_name: options.package_name,
-    package_version: options.package_version,
-    action: String(config.action),
-    session_id: config.session_id,
-    rp_context: config.rp_context,
-    action_description: config.action_description,
-    bridge_url: config.bridge_url,
-    return_to: config.return_to,
-    allow_legacy_proofs: config.allow_legacy_proofs,
-    require_user_presence: config.require_user_presence ?? false,
-    override_connect_base_url: config.override_connect_base_url,
-    environment: config.environment,
-  });
-}
-
-function createRequestWithInviteCode(
-  config: IDKitRequestConfig,
-): IDKitInviteCodeBuilder {
-  return createRequestWithInviteCodeForNamespace(
-    config,
-    CORE_NAMESPACE_OPTIONS,
-  );
 }
 
 /**
@@ -1183,7 +958,6 @@ export function proveSession(
 
 export type IDKitNamespace = {
   request: typeof createRequest;
-  requestWithInviteCode: typeof createRequestWithInviteCode;
   createSession: typeof createSession;
   proveSession: typeof proveSession;
   CredentialRequest: typeof CredentialRequest;
@@ -1207,8 +981,6 @@ export function createIDKitNamespace(
 ): IDKitNamespace {
   return {
     request: (config) => createRequestForNamespace(config, options),
-    requestWithInviteCode: (config) =>
-      createRequestWithInviteCodeForNamespace(config, options),
     createSession: (config) => createSessionForNamespace(config, options),
     proveSession: (sessionId, config) =>
       proveSessionForNamespace(sessionId, config, options),

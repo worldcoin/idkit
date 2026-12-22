@@ -149,18 +149,6 @@ for (const value of [
   "----",
 ])
   add(`decode/${value}`, { op: "base64_decode", value });
-for (const code of ["000000", "ABCDEF", "GHJKMN"])
-  add(`invite/derive/${code}`, { op: "invite_derive", code });
-for (const code of [
-  "000000",
-  "ooo-ooo",
-  "00_0000",
-  "000001",
-  "UUUUUU",
-  "\u00a0000000",
-  "\v000000",
-])
-  add(`invite/parse/${code}`, { op: "invite_parse", code });
 const presets = [
   "OrbLegacy",
   "SecureDocumentLegacy",
@@ -451,8 +439,6 @@ for (const url of [
   "http://192.168.1.2:3000",
 ])
   add(`bridge/${url}`, { op: "bridge_url", url, app_id: config.app_id });
-for (const entropy_hex of ["0000000000", "0102030405", "ffffffffff"])
-  add(`invite/generate/${entropy_hex}`, { op: "invite_generate", entropy_hex });
 // Protocol-boundary regressions discovered by live comparisons.
 add("compile/uppercase-signature-prefix", {
   op: "compile",

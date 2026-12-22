@@ -8,13 +8,8 @@ import {
   isDebug,
   type IDKitDebugReport,
   type IDKitRequest,
-  type IDKitInviteCodeRequest,
 } from "@worldcoin/idkit-core";
-import type {
-  FlowConfig,
-  IDKitHookResult,
-  IDKitInviteCodeHookResult,
-} from "../types";
+import type { FlowConfig, IDKitHookResult } from "../types";
 import {
   beforeDeadline,
   createInitialHookState,
@@ -27,21 +22,7 @@ import {
 export function useIDKitFlow<TResult>(
   createFlowHandle: (options: RequestOptions) => Promise<IDKitRequest>,
   config: FlowConfig,
-): IDKitHookResult<TResult>;
-export function useIDKitFlow<TResult>(
-  createFlowHandle: (
-    options: RequestOptions,
-  ) => Promise<IDKitInviteCodeRequest>,
-  config: FlowConfig,
-  mode: "invite",
-): IDKitInviteCodeHookResult<TResult>;
-export function useIDKitFlow<TResult>(
-  createFlowHandle: (
-    options: RequestOptions,
-  ) => Promise<IDKitRequest | IDKitInviteCodeRequest>,
-  config: FlowConfig,
-  mode?: "invite",
-): IDKitHookResult<TResult> | IDKitInviteCodeHookResult<TResult> {
+): IDKitHookResult<TResult> {
   const isInWorldApp = useMemo(() => isInWorldAppCheck(), []);
 
   const [state, setState] = useState<HookState<TResult>>(
@@ -159,22 +140,10 @@ export function useIDKitFlow<TResult>(
             requestId: request.requestId,
           });
 
-        // Invite codes always use the bridge, including inside World App.
-        const connectorURI =
-          mode !== "invite" && isInWorldApp ? null : request.connectorURI;
-        const codeExpiresAt =
-          mode === "invite" && "expiresAt" in request
-            ? request.expiresAt
-            : null;
-        setState((prev) => {
-          if (
-            prev.connectorURI === connectorURI &&
-            prev.codeExpiresAt === codeExpiresAt
-          ) {
-            return prev;
-          }
-          return { ...prev, connectorURI, codeExpiresAt };
-        });
+        const connectorURI = isInWorldApp ? null : request.connectorURI;
+        setState((prev) =>
+          prev.connectorURI === connectorURI ? prev : { ...prev, connectorURI },
+        );
 
         const pollInterval = configRef.current.polling?.interval ?? 1000;
 
@@ -265,7 +234,7 @@ export function useIDKitFlow<TResult>(
         abortRef.current = null;
       }
     };
-  }, [state.isOpen, runId, isInWorldApp, mode]);
+  }, [state.isOpen, runId, isInWorldApp]);
 
   return {
     open,
@@ -275,7 +244,6 @@ export function useIDKitFlow<TResult>(
     isSuccess: state.status === "confirmed",
     isError: state.status === "failed",
     connectorURI: state.connectorURI,
-    ...(mode === "invite" ? { codeExpiresAt: state.codeExpiresAt } : {}),
     result: state.result,
     errorCode: state.errorCode,
     errorReason: state.errorReason,

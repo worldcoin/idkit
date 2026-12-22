@@ -38,18 +38,15 @@ async function smoke(IDKit) {
   const request = await IDKit.request(config).preset({type:"ProofOfHuman",signal:"🌍"});
   check(request.connectorURI.startsWith("https://world.org/verify?t=wld"), "connector URI");
   check((await request.pollOnce()).type === "waiting_for_connection", "poll state");
-  const invite = await IDKit.requestWithInviteCode(config).preset({type:"ProofOfHuman"});
-  check(/&c=[A-Z0-9]{6}&a=app_staging_test$/.test(invite.connectorURI), "invite code");
-  check(typeof invite.expiresAt === "number", "invite expiry");
   check(request.getDebugReport().request_payload.proof_request.id.length === 36, "request UUID");
   check(request.getDebugReport().request_payload.package_version === ${JSON.stringify(candidate.manifest.packages.core.version)}, "packed version metadata");
-  return {ok:true, requests:2};
+  return {ok:true, requests:1};
 }
 const fakeFetch = async (_url,init) => {
   if(init?.method === "POST") {
     const body = JSON.parse(init.body);
     check(typeof body.iv === "string" && typeof body.payload === "string", "encrypted POST");
-    return new Response(JSON.stringify({request_id:body.request_id ?? "test-request"}));
+    return new Response(JSON.stringify({request_id:"test-request"}));
   }
   return new Response(JSON.stringify({status:"initialized"}));
 };
@@ -100,10 +97,10 @@ try {
   });
   assert.deepEqual(
     await (await worker.dispatchFetch("https://idkit.test")).json(),
-    { ok: true, requests: 2 },
+    { ok: true, requests: 1 },
   );
   console.log(
-    "workerd: browser export + hooks, hashing, bridge, invite PASS (no nodejs_compat)",
+    "workerd: browser export + hooks, hashing, bridge PASS (no nodejs_compat)",
   );
   browser = await chromium.launch(
     process.env.PLAYWRIGHT_CHANNEL
@@ -133,9 +130,9 @@ try {
       URL.revokeObjectURL(url);
     }
   }, module);
-  assert.deepEqual(result, { ok: true, requests: 2 });
+  assert.deepEqual(result, { ok: true, requests: 1 });
   console.log(
-    "Chromium: browser ESM + hooks, hashing, bridge, invite PASS (WebAssembly absent)",
+    "Chromium: browser ESM + hooks, hashing, bridge PASS (WebAssembly absent)",
   );
   await page.addScriptTag({
     content: `${check}\nglobalThis.fetch = fakeFetch; globalThis.checkIife = smoke;`,
@@ -148,11 +145,9 @@ try {
   });
   assert.deepEqual(
     await page.evaluate(() => globalThis.checkIife(globalThis.IDKit)),
-    { ok: true, requests: 2 },
+    { ok: true, requests: 1 },
   );
-  console.log(
-    "Chromium: distributed IIFE bridge + invite PASS (WebAssembly absent)",
-  );
+  console.log("Chromium: distributed IIFE bridge PASS (WebAssembly absent)");
 } finally {
   await browser?.close();
   await worker?.dispose();

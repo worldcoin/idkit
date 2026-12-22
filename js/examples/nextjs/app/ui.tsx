@@ -17,7 +17,6 @@ import {
   identityCheck,
   selfieCheck,
   selfieCheckLegacy,
-  IDKitInviteCodeRequestWidget,
   IDKitRequestWidget,
   IDKitSessionWidget,
   orbLegacy,
@@ -130,7 +129,6 @@ type SharedDemoState = {
   requireUserPresence: boolean;
   returnTo: string;
   sessionId: string;
-  useInviteCode: boolean;
   useReturnTo: boolean;
   useStagingDevPortalUrl: boolean;
   v4CredentialType: V4CredentialType;
@@ -229,7 +227,6 @@ function createDefaultSharedDemoState(): SharedDemoState {
     requireUserPresence: false,
     returnTo: "",
     sessionId: "",
-    useInviteCode: false,
     useReturnTo: false,
     useStagingDevPortalUrl: false,
     v4CredentialType: "proof_of_human",
@@ -397,7 +394,6 @@ function normalizeSharedDemoState(value: unknown): SharedDemoState | null {
     ),
     returnTo: coerceString(value.returnTo, fallback.returnTo, 500),
     sessionId: coerceString(value.sessionId, fallback.sessionId, 160),
-    useInviteCode: coerceBoolean(value.useInviteCode, fallback.useInviteCode),
     useReturnTo: coerceBoolean(value.useReturnTo, fallback.useReturnTo),
     useStagingDevPortalUrl: coerceBoolean(
       value.useStagingDevPortalUrl,
@@ -413,7 +409,6 @@ function normalizeSharedDemoState(value: unknown): SharedDemoState | null {
 
   if (state.flowMode !== "request") {
     state.worldIdVersion = "4.0";
-    state.useInviteCode = false;
     if (
       !(SESSION_CREDENTIAL_TYPES as readonly string[]).includes(
         state.v4CredentialType,
@@ -786,7 +781,6 @@ export function DemoClient(): ReactElement {
   const [isReturnToTooltipOpen, setIsReturnToTooltipOpen] = useState(false);
   const [requireUserPresence, setRequireUserPresence] = useState(false);
   const [forceInvalidRpSignature, setForceInvalidRpSignature] = useState(false);
-  const [useInviteCode, setUseInviteCode] = useState(false);
   const [flowMode, setFlowMode] = useState<FlowMode>("request");
   const [wasIdentityCheck, setWasIdentityCheck] = useState(false);
   const [isConfigExpanded, setIsConfigExpanded] = useState(true);
@@ -993,7 +987,6 @@ export function DemoClient(): ReactElement {
       requireUserPresence,
       returnTo,
       sessionId,
-      useInviteCode,
       useReturnTo,
       useStagingDevPortalUrl,
       v4CredentialType,
@@ -1015,7 +1008,6 @@ export function DemoClient(): ReactElement {
       returnTo,
       sessionId,
       shouldCreateSession,
-      useInviteCode,
       useReturnTo,
       useStagingDevPortalUrl,
       v4CredentialType,
@@ -1039,7 +1031,6 @@ export function DemoClient(): ReactElement {
     setRequireUserPresence(state.requireUserPresence);
     setReturnTo(state.returnTo);
     setSessionId(state.sessionId);
-    setUseInviteCode(state.useInviteCode);
     setUseReturnTo(state.useReturnTo);
     setUseStagingDevPortalUrl(state.useStagingDevPortalUrl);
     setV4CredentialType(state.v4CredentialType);
@@ -1120,7 +1111,6 @@ export function DemoClient(): ReactElement {
 
     if (flowMode !== "request") {
       setWorldIdVersion("4.0");
-      setUseInviteCode(false);
       if (v4CredentialType === "identity_check") {
         setV4CredentialType("proof_of_human");
       }
@@ -1452,18 +1442,6 @@ export function DemoClient(): ReactElement {
             </span>
           </div>
         )}
-        {!isSessionFlow && (
-          <div className="config-row">
-            <label htmlFor="cfgUseInviteCode">Use invite code</label>
-            <input
-              type="checkbox"
-              id="cfgUseInviteCode"
-              checked={useInviteCode}
-              onChange={(e) => setUseInviteCode(e.target.checked)}
-            />
-          </div>
-        )}
-
         {["staging", "sandbox"].includes(environment) && (
           <div className="config-row">
             <label htmlFor="cfgOverrideDevPortalBaseUrl">
@@ -2193,64 +2171,35 @@ export function DemoClient(): ReactElement {
         </details>
       )}
 
-      {widgetRpContext &&
-        !isSessionFlow &&
-        (useInviteCode ? (
-          <IDKitInviteCodeRequestWidget
-            open={widgetOpen}
-            onOpenChange={setWidgetOpen}
-            app_id={APP_ID}
-            // allow empty string action as input
-            action={action ?? "test-action"}
-            session_id={shouldCreateSession ? "create" : undefined}
-            rp_context={widgetRpContext}
-            allow_legacy_proofs={shouldAllowLegacyProofs}
-            require_user_presence={requireUserPresence}
-            {...requestConstraintsOrPreset}
-            onSuccess={() => {}}
-            handleVerify={async (result) => {
-              setWidgetIdkitResult(result);
-              const verified = await verifyProof(
-                result,
-                overrideDevPortalBaseUrl,
-                acceptUnattestedSelfie,
-              );
-              setWidgetVerifyResult(verified);
-            }}
-            onError={handleWidgetError}
-            environment={environment}
-            override_connect_base_url={overrideConnectBaseUrl}
-            return_to={effectiveReturnTo}
-          />
-        ) : (
-          <IDKitRequestWidget
-            open={widgetOpen}
-            onOpenChange={setWidgetOpen}
-            app_id={APP_ID}
-            // allow empty string action as input
-            action={action ?? "test-action"}
-            session_id={shouldCreateSession ? "create" : undefined}
-            rp_context={widgetRpContext}
-            allow_legacy_proofs={shouldAllowLegacyProofs}
-            require_user_presence={requireUserPresence}
-            {...requestConstraintsOrPreset}
-            onSuccess={() => {}}
-            handleVerify={async (result) => {
-              setWidgetIdkitResult(result);
-              const verified = await verifyProof(
-                result,
-                overrideDevPortalBaseUrl,
-                acceptUnattestedSelfie,
-              );
-              setWidgetVerifyResult(verified);
-            }}
-            onError={handleWidgetError}
-            environment={environment}
-            override_connect_base_url={overrideConnectBaseUrl}
-            return_to={effectiveReturnTo}
-            showConnectorLink
-          />
-        ))}
+      {widgetRpContext && !isSessionFlow && (
+        <IDKitRequestWidget
+          open={widgetOpen}
+          onOpenChange={setWidgetOpen}
+          app_id={APP_ID}
+          // allow empty string action as input
+          action={action ?? "test-action"}
+          session_id={shouldCreateSession ? "create" : undefined}
+          rp_context={widgetRpContext}
+          allow_legacy_proofs={shouldAllowLegacyProofs}
+          require_user_presence={requireUserPresence}
+          {...requestConstraintsOrPreset}
+          onSuccess={() => {}}
+          handleVerify={async (result) => {
+            setWidgetIdkitResult(result);
+            const verified = await verifyProof(
+              result,
+              overrideDevPortalBaseUrl,
+              acceptUnattestedSelfie,
+            );
+            setWidgetVerifyResult(verified);
+          }}
+          onError={handleWidgetError}
+          environment={environment}
+          override_connect_base_url={overrideConnectBaseUrl}
+          return_to={effectiveReturnTo}
+          showConnectorLink
+        />
+      )}
 
       {widgetRpContext && isSessionFlow && (
         <IDKitSessionWidget
