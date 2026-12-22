@@ -22,6 +22,18 @@ const selfieClaims = [
   "0x000000000000000000000000000000000000000000000000000000000000000a",
 ];
 
+const MINI_APP_ORIGIN = "https://mini-app.example";
+
+const legacySuccess = {
+  status: "success",
+  protocol_version: "3.0",
+  verification_level: "orb",
+  signal_hash: "0xabc",
+  proof: "0x01",
+  merkle_root: "0x02",
+  nullifier_hash: "0x03",
+};
+
 function proofResponseNullifier(value: string): string {
   return `nil_${value.padStart(64, "0")}`;
 }
@@ -37,6 +49,7 @@ describe("native transport request lifecycle", () => {
     activeRequest = null;
 
     (globalThis as any).window = {
+      location: { origin: MINI_APP_ORIGIN },
       addEventListener: vi.fn(
         (type: string, handler: (e: MessageEvent) => void) => {
           if (type === "message") listeners.push(handler);
@@ -136,19 +149,10 @@ describe("native transport request lifecycle", () => {
 
     listeners.forEach((handler) =>
       handler({
-        data: {
-          type: "miniapp-verify-action",
-          payload: {
-            status: "success",
-            protocol_version: "3.0",
-            verification_level: "orb",
-            signal_hash: "0xabc",
-            proof: "0x01",
-            merkle_root: "0x02",
-            nullifier_hash: "0x03",
-          },
-        },
-      } as MessageEvent),
+        data: { type: "miniapp-verify-action", payload: legacySuccess },
+        source: (globalThis as any).window,
+        origin: MINI_APP_ORIGIN,
+      } as unknown as MessageEvent),
     );
 
     const completion = await completionPromise;
@@ -156,6 +160,35 @@ describe("native transport request lifecycle", () => {
     if (completion.success) {
       expect(completion.result.responses[0]?.signal_hash).toBe("0xabc");
     }
+  });
+
+  it.each([
+    ["an embedded frame", {}, MINI_APP_ORIGIN],
+    ["another origin", "own-window", "https://attacker.example"],
+    ["an unknown source", null, MINI_APP_ORIGIN],
+  ])("ignores window messages from %s", async (_label, source, origin) => {
+    const req = createNativeRequest({ payload: 1 }, baseConfig, {}, "");
+    activeRequest = req;
+    const completionPromise = req.pollUntilCompletion({ timeout: 1000 });
+
+    listeners.forEach((handler) =>
+      handler({
+        data: {
+          command: "miniapp-verify-action",
+          payload: { ...legacySuccess, user_presence_completed: true },
+        },
+        source: source === "own-window" ? (globalThis as any).window : source,
+        origin,
+      } as unknown as MessageEvent),
+    );
+
+    await expect(req.pollOnce()).resolves.toEqual({
+      type: "awaiting_confirmation",
+    });
+
+    miniKitHandlers["miniapp-verify-action"]?.(legacySuccess);
+    const completion = await completionPromise;
+    expect(completion.success).toBe(true);
   });
 
   it("resolves from MiniKit event channel", async () => {
