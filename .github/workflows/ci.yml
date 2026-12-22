@@ -116,19 +116,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The iOS 26.0 and 26.1 simulator runtimes are unavailable for download.
           - os: macos-26
             xcode: "26.0.1"
-            build-simulator: false
           - os: macos-26
             xcode: "26.1.1"
-            build-simulator: false
           - os: macos-26
             xcode: "26.2"
-            build-simulator: true
           - os: macos-26
             xcode: "26.3"
-            build-simulator: true
           # - os: macos-26
           #   xcode: "26.4"
           # - os: macos-26
@@ -178,7 +173,6 @@ jobs:
         run: set -o pipefail; xcodebuild test -scheme IDKit -destination "platform=macOS" | xcbeautify
 
       - name: Ensure iOS Simulator runtime is installed
-        if: matrix.build-simulator
         run: |
           set -o pipefail
           IOS_VERSION=$(xcrun --sdk iphonesimulator --show-sdk-version)
@@ -188,7 +182,7 @@ jobs:
               .platform == "iOS" and .isAvailable and
               (.version == $version or (.version | startswith($version + "."))))
           ' > /dev/null; then
-            xcodebuild -downloadPlatform iOS -buildVersion "$IOS_VERSION"
+            xcodebuild -downloadPlatform iOS
           fi
 
       - name: Build Swift sample app for iOS
@@ -202,7 +196,6 @@ jobs:
             build | xcbeautify
 
       - name: Build Swift sample app for iOS Simulator
-        if: matrix.build-simulator
         run: |
           set -o pipefail; xcodebuild \
             -project swift/Examples/IDKitSampleApp/IDKitSampleApp.xcodeproj \
