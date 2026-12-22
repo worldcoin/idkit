@@ -177,16 +177,6 @@ jobs:
         working-directory: swift
         run: set -o pipefail; xcodebuild test -scheme IDKit -destination "platform=macOS" | xcbeautify
 
-      - name: Build Swift sample app for iOS
-        run: |
-          set -o pipefail; xcodebuild \
-            -project swift/Examples/IDKitSampleApp/IDKitSampleApp.xcodeproj \
-            -scheme IDKitSampleApp \
-            -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            CODE_SIGNING_ALLOWED=NO \
-            build | xcbeautify
-
       - name: Ensure iOS Simulator runtime is installed
         if: matrix.build-simulator
         run: |
@@ -200,6 +190,16 @@ jobs:
           ' > /dev/null; then
             xcodebuild -downloadPlatform iOS -buildVersion "$IOS_VERSION"
           fi
+
+      - name: Build Swift sample app for iOS
+        run: |
+          set -o pipefail; xcodebuild \
+            -project swift/Examples/IDKitSampleApp/IDKitSampleApp.xcodeproj \
+            -scheme IDKitSampleApp \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO \
+            build | xcbeautify
 
       - name: Build Swift sample app for iOS Simulator
         if: matrix.build-simulator
