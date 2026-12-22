@@ -1,19 +1,12 @@
 export { IDKit } from "./idkit";
 
 export { useIDKitRequest } from "./hooks/useIDKitRequest";
-export { useIDKitInviteCodeRequest } from "./hooks/useIDKitInviteCodeRequest";
 export { useIDKitSession } from "./hooks/useIDKitSession";
 
-export type {
-  IDKitHookResult,
-  IDKitInviteCodeHookResult,
-  PollingConfig,
-} from "./types/common";
+export type { IDKitHookResult, PollingConfig } from "./types/common";
 export type {
   IDKitRequestHookConfig,
   UseIDKitRequestHookResult,
-  IDKitInviteCodeRequestHookConfig,
-  UseIDKitInviteCodeRequestHookResult,
 } from "./types/request";
 export type {
   IDKitSessionHookConfig,

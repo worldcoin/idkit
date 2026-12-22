@@ -60,7 +60,7 @@ The package also publishes a browser global build at
 ```
 
 The script exposes the client namespace as `window.IDKit`. It includes
-`IDKit.request`, `IDKit.requestWithInviteCode`, `IDKit.createSession`,
+`IDKit.request`, `IDKit.createSession`,
 `IDKit.proveSession`, `IDKit.CredentialRequest`, `IDKit.any`, `IDKit.all`,
 `IDKit.enumerate`, the credential helpers (`proofOfHuman`, `passport`,
 `mnc`, `identityCheck`, `selfieCheck`), and the legacy migration presets.
@@ -186,8 +186,7 @@ Creation and `pollUntilCompletion()` have separate deadlines. React hooks instea
 share one deadline from the start of creation through completion. Polling retries
 network/body-read failures and HTTP 408, 429 and 5xx at the configured interval
 within that original deadline. Other HTTP errors (including bridge 404), malformed
-responses and World App errors stay terminal. Creation POSTs are not retried,
-except for the existing single invite-code collision retry.
+responses and World App errors stay terminal. Creation sends a single POST.
 
 For manual polling, catch `isRetryableBridgeError(error)` to decide whether to
 retry. `pollUntilCompletion()` resolves a failure result for terminal errors.

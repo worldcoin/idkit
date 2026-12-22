@@ -8,13 +8,7 @@ import {
   RetryableBridgeError,
   type RequestOptions,
 } from "../index";
-import {
-  decodeBase64,
-  encodeBase64,
-  encrypt,
-  decrypt,
-  deriveInviteCode,
-} from "../lib/crypto";
+import { decodeBase64, encodeBase64, encrypt, decrypt } from "../lib/crypto";
 import { decodeUtf8, encodeUtf8 } from "../lib/encoding";
 import {
   config as oracleConfig,
@@ -208,59 +202,57 @@ describe("bridge raw JSON compatibility", () => {
 });
 
 describe("encrypted bridge lifecycle", () => {
-  it.each([false, true])(
-    "creates and validates a bound uniqueness proof over the encrypted bridge (invite=%s)",
-    async (invite) => {
-      let pollBody: unknown = { status: "initialized" };
-      configureIDKitRuntime({
-        fetch: async (_url, init) => {
-          if (init?.method === "POST") {
-            return json({
-              request_id:
-                JSON.parse(init.body as string).request_id ?? "request-id",
-            });
-          }
-          return json(pollBody);
+  it("creates and validates a bound uniqueness proof over the encrypted bridge", async () => {
+    let pollBody: unknown = { status: "initialized" };
+    configureIDKitRuntime({
+      fetch: async (_url, init) => {
+        if (init?.method === "POST") {
+          expect(Object.keys(JSON.parse(init.body as string)).sort()).toEqual([
+            "iv",
+            "payload",
+          ]);
+          return json({ request_id: "request-id" });
+        }
+        return json(pollBody);
+      },
+    });
+    const boundConfig = { ...config, session_id: "create" as const };
+    const request = await IDKit.request(boundConfig).constraints({
+      type: "proof_of_human",
+    });
+    const key = decodeBase64(
+      new URL(request.connectorURI).searchParams.get("k")!,
+    );
+    expect(request.getDebugReport().request_payload).toMatchObject({
+      action: config.action,
+      allow_legacy_proofs: false,
+      proof_request: { proof_type: "uniqueness", session_id: "create" },
+    });
+    const reply = (response: unknown) => {
+      const iv = new Uint8Array(12).fill(7);
+      pollBody = {
+        status: "completed",
+        response: {
+          iv: encodeBase64(iv),
+          payload: encodeBase64(
+            encrypt(key, iv, encodeUtf8(JSON.stringify(response))),
+          ),
         },
-      });
-      const boundConfig = { ...config, session_id: "create" as const };
-      const request = await (invite
-        ? IDKit.requestWithInviteCode(boundConfig).preset(proofOfHuman())
-        : IDKit.request(boundConfig).constraints({ type: "proof_of_human" }));
-      const key = decodeBase64(
-        new URL(request.connectorURI).searchParams.get("k")!,
-      );
-      expect(request.getDebugReport().request_payload).toMatchObject({
-        action: config.action,
-        allow_legacy_proofs: false,
-        proof_request: { proof_type: "uniqueness", session_id: "create" },
-      });
-      const reply = (response: unknown) => {
-        const iv = new Uint8Array(12).fill(7);
-        pollBody = {
-          status: "completed",
-          response: {
-            iv: encodeBase64(iv),
-            payload: encodeBase64(
-              encrypt(key, iv, encodeUtf8(JSON.stringify(response))),
-            ),
-          },
-        };
       };
-      reply(protocolResponse);
-      await expect(request.pollOnce()).rejects.toThrow("unexpected_response");
-      reply({ ...protocolResponse, session_id: SESSION });
-      expect(await request.pollOnce()).toMatchObject({
-        type: "confirmed",
-        result: {
-          protocol_version: "4.0",
-          action: config.action,
-          session_id: SESSION,
-          responses: [{ nullifier: context.nonce }],
-        },
-      });
-    },
-  );
+    };
+    reply(protocolResponse);
+    await expect(request.pollOnce()).rejects.toThrow("unexpected_response");
+    reply({ ...protocolResponse, session_id: SESSION });
+    expect(await request.pollOnce()).toMatchObject({
+      type: "confirmed",
+      result: {
+        protocol_version: "4.0",
+        action: config.action,
+        session_id: SESSION,
+        responses: [{ nullifier: context.nonce }],
+      },
+    });
+  });
 
   it.each([
     { allowLegacy: false, payload: legacy, expectedVersion: undefined },
@@ -382,47 +374,7 @@ describe("encrypted bridge lifecycle", () => {
     expect(request.getDebugReport().response_payload).toBe(plaintext);
   });
 
-  it("retries an invite collision once with a fresh code/IV and checks the bridge's echoed ID", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(1700000000000));
-    const bodies: any[] = [];
-    let random = 0;
-    configureIDKitRuntime({
-      getRandomValues: (bytes) => {
-        for (let i = 0; i < bytes.length; i++) bytes[i] = random++;
-        return bytes;
-      },
-      fetch: async (_url, init) => {
-        const body = JSON.parse(init!.body as string);
-        bodies.push(body);
-        return bodies.length === 1
-          ? json({}, 409)
-          : json({ request_id: body.request_id });
-      },
-    });
-    const request =
-      await IDKit.requestWithInviteCode(config).preset(proofOfHuman());
-    expect(bodies).toHaveLength(2);
-    expect(bodies[0].request_id).not.toBe(bodies[1].request_id);
-    expect(bodies[0].iv).not.toBe(bodies[1].iv);
-    const query = new URL(request.connectorURI).searchParams;
-    const derived = deriveInviteCode(query.get("c")!);
-    expect(derived.index).toBe(request.requestId);
-    expect(encodeBase64(derived.key)).toBe(query.get("k"));
-    expect(request.expiresAt).toBe(1700000900);
-    configureIDKitRuntime({ fetch: async () => json({ request_id: "wrong" }) });
-    await expect(
-      IDKit.requestWithInviteCode(config).preset(orbLegacy()),
-    ).rejects.toThrow("mismatched request_id");
-  });
-
-  it("bounds retries, preserves connection errors, and handles cancellation before polling", async () => {
-    const fetch = vi.fn(async () => json({}, 409));
-    configureIDKitRuntime({ fetch });
-    await expect(
-      IDKit.requestWithInviteCode(config).preset(orbLegacy()),
-    ).rejects.toThrow("collision after retries");
-    expect(fetch).toHaveBeenCalledTimes(2);
+  it("preserves connection errors and handles cancellation before polling", async () => {
     configureIDKitRuntime({
       fetch: async (_url, init) =>
         init?.method === "POST" ? json({ request_id: "id" }) : json({}, 404),
@@ -454,66 +406,52 @@ describe("encrypted bridge lifecycle", () => {
     expect(request.connectorURI).toContain("%27%28%29%2B");
   });
 
-  it.each([false, true])(
-    "times out the polling wrapper (invite=%s)",
-    async (invite) => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date("2023-11-14T22:13:20Z"));
-      const fetch = vi.fn(async (_url: any, init?: RequestInit) =>
-        init?.method === "POST"
-          ? json({
-              request_id: JSON.parse(init.body as string).request_id ?? "id",
-            })
-          : json({ status: "initialized" }),
-      );
-      configureIDKitRuntime({ fetch });
-      const request = await (
-        invite ? IDKit.requestWithInviteCode(config) : IDKit.request(config)
-      ).preset(orbLegacy());
-      const completion = request.pollUntilCompletion({
-        pollInterval: 100,
-        timeout: 250,
-      });
-      await vi.advanceTimersByTimeAsync(250);
-      expect(await completion).toEqual({ success: false, error: "timeout" });
-      // The final interval is bounded by the same absolute deadline.
-      expect(
-        fetch.mock.calls.filter(([, init]) => init?.method !== "POST"),
-      ).toHaveLength(3);
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(fetch).toHaveBeenCalledTimes(4); // One create, three polls, then stopped.
-    },
-  );
+  it("times out the polling wrapper", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2023-11-14T22:13:20Z"));
+    const fetch = vi.fn(async (_url: any, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json({ request_id: "id" })
+        : json({ status: "initialized" }),
+    );
+    configureIDKitRuntime({ fetch });
+    const request = await IDKit.request(config).preset(orbLegacy());
+    const completion = request.pollUntilCompletion({
+      pollInterval: 100,
+      timeout: 250,
+    });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await completion).toEqual({ success: false, error: "timeout" });
+    // The final interval is bounded by the same absolute deadline.
+    expect(
+      fetch.mock.calls.filter(([, init]) => init?.method !== "POST"),
+    ).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetch).toHaveBeenCalledTimes(4); // One create, three polls, then stopped.
+  });
 
-  it.each([false, true])(
-    "cancels between polls without making another request (invite=%s)",
-    async (invite) => {
-      vi.useFakeTimers();
-      const fetch = vi.fn(async (_url: any, init?: RequestInit) =>
-        init?.method === "POST"
-          ? json({
-              request_id: JSON.parse(init.body as string).request_id ?? "id",
-            })
-          : json({ status: "retrieved" }),
-      );
-      configureIDKitRuntime({ fetch });
-      const request = await (
-        invite ? IDKit.requestWithInviteCode(config) : IDKit.request(config)
-      ).preset(orbLegacy());
-      const controller = new AbortController();
-      const completion = request.pollUntilCompletion({
-        pollInterval: 100,
-        signal: controller.signal,
-      });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(fetch).toHaveBeenCalledTimes(2);
-      controller.abort();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(await completion).toEqual({ success: false, error: "cancelled" });
-      expect(fetch).toHaveBeenCalledTimes(2);
-      expect(vi.getTimerCount()).toBe(0);
-    },
-  );
+  it("cancels between polls without making another request", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (_url: any, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json({ request_id: "id" })
+        : json({ status: "retrieved" }),
+    );
+    configureIDKitRuntime({ fetch });
+    const request = await IDKit.request(config).preset(orbLegacy());
+    const controller = new AbortController();
+    const completion = request.pollUntilCompletion({
+      pollInterval: 100,
+      signal: controller.signal,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await completion).toEqual({ success: false, error: "cancelled" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
   it("trims return URLs with Rust's Unicode whitespace rules", async () => {
     configureIDKitRuntime({ fetch: async () => json({ request_id: "id" }) });
@@ -575,39 +513,6 @@ describe("encrypted bridge lifecycle", () => {
     });
   });
 
-  it("keeps the selected signal snapshot across an invite collision", async () => {
-    const preset = proofOfHuman({ signal: "before" });
-    const bodies: Array<{ iv: string; payload: string; request_id: string }> =
-      [];
-    configureIDKitRuntime({
-      fetch: async (_url, init) => {
-        const body = JSON.parse(init!.body as string);
-        bodies.push(body);
-        if (bodies.length === 1) {
-          preset.signal = "after";
-          return json({}, 409);
-        }
-        return json({ request_id: body.request_id });
-      },
-    });
-    const request = await IDKit.requestWithInviteCode(config).preset(preset);
-    const key = decodeBase64(
-      new URL(request.connectorURI).searchParams.get("k")!,
-    );
-    const payload = JSON.parse(
-      decodeUtf8(
-        decrypt(
-          key,
-          decodeBase64(bodies[1].iv),
-          decodeBase64(bodies[1].payload),
-        ),
-      ),
-    );
-    expect(payload.proof_request.proof_requests[0].signal).toBe(
-      "0x6265666f7265",
-    );
-  });
-
   it("rejects invalid Unicode in consumed outer strings while allowing ignored extension values", async () => {
     const ignored = { extension: "\ud800", nested: { "\ud800": "\ud800" } };
     configureIDKitRuntime({
@@ -654,219 +559,210 @@ describe("encrypted bridge lifecycle", () => {
   });
 });
 
-for (const invite of [false, true])
-  describe(`bridge resilience (invite=${invite})`, () => {
-    const create = (options?: RequestOptions) =>
-      (invite
-        ? IDKit.requestWithInviteCode(config)
-        : IDKit.request(config)
-      ).preset(orbLegacy(), options);
-    const setup = (poll: (signal: AbortSignal) => Promise<Response>) => {
-      const fetch = vi.fn(async (_url: any, init?: RequestInit) => {
-        if (init?.method === "POST")
-          return json({
-            request_id: JSON.parse(init.body as string).request_id ?? "id",
-          });
-        return poll(init!.signal!);
-      });
-      configureIDKitRuntime({ fetch });
-      return fetch;
-    };
-    it.each(["network", "body", 408, 429, 500, 502, 503, 504])(
-      "recovers from %s and decrypts the next successful proof",
-      async (failure) => {
-        vi.useFakeTimers();
-        let calls = 0;
-        let key: Uint8Array;
-        const fetch = setup(async () => {
-          calls++;
-          if (calls === 1) {
-            if (failure === "network")
-              throw new TypeError("Network request failed");
-            if (failure === "body")
-              return {
-                ok: true,
-                status: 200,
-                text: async () => {
-                  throw new TypeError("body interrupted");
-                },
-              } as unknown as Response;
-            return json({}, failure as number);
-          }
-          const iv = new Uint8Array(12);
-          return json({
-            status: "completed",
-            response: {
-              iv: encodeBase64(iv),
-              payload: encodeBase64(
-                encrypt(key, iv, encodeUtf8(JSON.stringify(legacy))),
-              ),
-            },
-          });
-        });
-        const request = await create();
-        key = decodeBase64(
-          new URL(request.connectorURI).searchParams.get("k")!,
-        );
-        const result = request.pollUntilCompletion({
-          timeout: 250,
-          pollInterval: 100,
-        });
-        await vi.advanceTimersByTimeAsync(100);
-        expect(await result).toMatchObject({ success: true });
-        expect(calls).toBe(2);
-        expect(fetch).toHaveBeenCalledTimes(3);
-        expect(vi.getTimerCount()).toBe(0);
-      },
-    );
-    it("does not extend the original deadline during an outage", async () => {
+describe("bridge resilience", () => {
+  const create = (options?: RequestOptions) =>
+    IDKit.request(config).preset(orbLegacy(), options);
+  const setup = (poll: (signal: AbortSignal) => Promise<Response>) => {
+    const fetch = vi.fn(async (_url: any, init?: RequestInit) => {
+      if (init?.method === "POST") return json({ request_id: "id" });
+      return poll(init!.signal!);
+    });
+    configureIDKitRuntime({ fetch });
+    return fetch;
+  };
+  it.each(["network", "body", 408, 429, 500, 502, 503, 504])(
+    "recovers from %s and decrypts the next successful proof",
+    async (failure) => {
       vi.useFakeTimers();
+      let calls = 0;
+      let key: Uint8Array;
       const fetch = setup(async () => {
-        throw new TypeError("offline");
+        calls++;
+        if (calls === 1) {
+          if (failure === "network")
+            throw new TypeError("Network request failed");
+          if (failure === "body")
+            return {
+              ok: true,
+              status: 200,
+              text: async () => {
+                throw new TypeError("body interrupted");
+              },
+            } as unknown as Response;
+          return json({}, failure as number);
+        }
+        const iv = new Uint8Array(12);
+        return json({
+          status: "completed",
+          response: {
+            iv: encodeBase64(iv),
+            payload: encodeBase64(
+              encrypt(key, iv, encodeUtf8(JSON.stringify(legacy))),
+            ),
+          },
+        });
       });
       const request = await create();
+      key = decodeBase64(new URL(request.connectorURI).searchParams.get("k")!);
       const result = request.pollUntilCompletion({
         timeout: 250,
         pollInterval: 100,
       });
-      await vi.advanceTimersByTimeAsync(250);
-      expect(await result).toEqual({ success: false, error: "timeout" });
-      expect(fetch).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await result).toMatchObject({ success: true });
+      expect(calls).toBe(2);
+      expect(fetch).toHaveBeenCalledTimes(3);
       expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+  it("does not extend the original deadline during an outage", async () => {
+    vi.useFakeTimers();
+    const fetch = setup(async () => {
+      throw new TypeError("offline");
     });
-    it.each([400, 401, 403, 404])("keeps HTTP %s terminal", async (status) => {
-      const fetch = setup(async () => json({}, status));
-      expect(await (await create()).pollUntilCompletion()).toEqual({
-        success: false,
-        error: "connection_failed",
-      });
-      expect(fetch).toHaveBeenCalledTimes(2);
+    const request = await create();
+    const result = request.pollUntilCompletion({
+      timeout: 250,
+      pollInterval: 100,
     });
-    it("exposes retryable failures to manual pollers", async () => {
-      setup(async () => json({}, 503));
-      await expect((await create()).pollOnce()).rejects.toBeInstanceOf(
-        RetryableBridgeError,
-      );
-    });
-    it("does not retry malformed JSON", async () => {
-      const fetch = setup(async () => new Response("{broken"));
-      expect(await (await create()).pollUntilCompletion()).toMatchObject({
-        success: false,
-      });
-      expect(fetch).toHaveBeenCalledTimes(2);
-    });
-    it.each(["fetch", "body"])(
-      "aborts a pending %s and ignores late settlements after timeout/cancellation",
-      async (stage) => {
-        vi.useFakeTimers();
-        for (const cancel of [false, true]) {
-          let signal: AbortSignal | undefined;
-          let resolvePending!: () => void;
-          let rejectPending!: (error: Error) => void;
-          const defer = <T>(value: T) =>
-            new Promise<T>((resolve, reject) => {
-              resolvePending = () => resolve(value);
-              rejectPending = reject;
-            });
-          const fetch = setup(async (s) => {
-            signal = s;
-            return stage === "fetch"
-              ? defer(json({ status: "retrieved" }))
-              : ({
-                  ok: true,
-                  status: 200,
-                  text: () => defer(JSON.stringify({ status: "retrieved" })),
-                } as unknown as Response);
-          });
-          const request = await create();
-          const controller = new AbortController();
-          const add = vi.spyOn(controller.signal, "addEventListener");
-          const remove = vi.spyOn(controller.signal, "removeEventListener");
-          let settled = false;
-          const completion = request
-            .pollUntilCompletion({
-              timeout: 250,
-              signal: controller.signal,
-            })
-            .then((result) => {
-              settled = true;
-              return result;
-            });
-          await vi.advanceTimersByTimeAsync(0);
-          expect(signal?.aborted).toBe(false);
-          if (cancel) controller.abort();
-          else {
-            await vi.advanceTimersByTimeAsync(249);
-            expect(settled).toBe(false);
-            await vi.advanceTimersByTimeAsync(1);
-          }
-          const expected = {
-            success: false,
-            error: cancel ? "cancelled" : "timeout",
-          };
-          expect(await completion).toEqual(expected);
-          expect(signal?.aborted).toBe(true);
-          expect(vi.getTimerCount()).toBe(0);
-          expect(remove.mock.calls).toEqual(
-            add.mock.calls.map(([name, handler]) => [name, handler]),
-          );
-          // Late settlements must not restart polling or leak rejections.
-          if (cancel) rejectPending(new Error("late response rejection"));
-          else resolvePending();
-          await vi.advanceTimersByTimeAsync(1000);
-          expect(fetch).toHaveBeenCalledTimes(2);
-          expect(await completion).toEqual(expected);
-        }
-      },
-    );
-    it.each(["fetch", "body"])(
-      "bounds request creation including a hung %s and sends abort",
-      async (stage) => {
-        vi.useFakeTimers();
-        for (const cancel of [false, true]) {
-          let signal: AbortSignal | undefined;
-          const fetch = vi.fn(async (_url: any, init?: RequestInit) => {
-            signal = init!.signal!;
-            return stage === "fetch"
-              ? new Promise<Response>(() => {})
-              : ({
-                  ok: true,
-                  status: 200,
-                  text: () => new Promise<string>(() => {}),
-                } as unknown as Response);
-          });
-          configureIDKitRuntime({ fetch });
-          const controller = new AbortController();
-          const pending = create({ timeout: 250, signal: controller.signal });
-          const assertion = expect(pending).rejects.toThrow(
-            cancel ? "cancelled" : "timeout",
-          );
-          await vi.advanceTimersByTimeAsync(0);
-          if (cancel) controller.abort();
-          else await vi.advanceTimersByTimeAsync(250);
-          await assertion;
-          expect(signal?.aborted).toBe(true);
-          expect(fetch).toHaveBeenCalledTimes(1);
-          expect(vi.getTimerCount()).toBe(0);
-        }
-      },
-    );
-    it("defaults creation to a 30-second deadline without retrying POST", async () => {
-      vi.useFakeTimers();
-      const fetch = vi.fn(() => new Promise<Response>(() => {}));
-      configureIDKitRuntime({ fetch });
-      const pending = expect(create()).rejects.toThrow("timeout");
-      await vi.advanceTimersByTimeAsync(30000);
-      await pending;
-      expect(fetch).toHaveBeenCalledTimes(1);
-    });
-    it("does not start a cancelled request", async () => {
-      const fetch = setup(async () => json({}));
-      const controller = new AbortController();
-      controller.abort();
-      await expect(create({ signal: controller.signal })).rejects.toThrow(
-        "cancelled",
-      );
-      expect(fetch).not.toHaveBeenCalled();
-    });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(await result).toEqual({ success: false, error: "timeout" });
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(vi.getTimerCount()).toBe(0);
   });
+  it.each([400, 401, 403, 404])("keeps HTTP %s terminal", async (status) => {
+    const fetch = setup(async () => json({}, status));
+    expect(await (await create()).pollUntilCompletion()).toEqual({
+      success: false,
+      error: "connection_failed",
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it("exposes retryable failures to manual pollers", async () => {
+    setup(async () => json({}, 503));
+    await expect((await create()).pollOnce()).rejects.toBeInstanceOf(
+      RetryableBridgeError,
+    );
+  });
+  it("does not retry malformed JSON", async () => {
+    const fetch = setup(async () => new Response("{broken"));
+    expect(await (await create()).pollUntilCompletion()).toMatchObject({
+      success: false,
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it.each(["fetch", "body"])(
+    "aborts a pending %s and ignores late settlements after timeout/cancellation",
+    async (stage) => {
+      vi.useFakeTimers();
+      for (const cancel of [false, true]) {
+        let signal: AbortSignal | undefined;
+        let resolvePending!: () => void;
+        let rejectPending!: (error: Error) => void;
+        const defer = <T>(value: T) =>
+          new Promise<T>((resolve, reject) => {
+            resolvePending = () => resolve(value);
+            rejectPending = reject;
+          });
+        const fetch = setup(async (s) => {
+          signal = s;
+          return stage === "fetch"
+            ? defer(json({ status: "retrieved" }))
+            : ({
+                ok: true,
+                status: 200,
+                text: () => defer(JSON.stringify({ status: "retrieved" })),
+              } as unknown as Response);
+        });
+        const request = await create();
+        const controller = new AbortController();
+        const add = vi.spyOn(controller.signal, "addEventListener");
+        const remove = vi.spyOn(controller.signal, "removeEventListener");
+        let settled = false;
+        const completion = request
+          .pollUntilCompletion({
+            timeout: 250,
+            signal: controller.signal,
+          })
+          .then((result) => {
+            settled = true;
+            return result;
+          });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(signal?.aborted).toBe(false);
+        if (cancel) controller.abort();
+        else {
+          await vi.advanceTimersByTimeAsync(249);
+          expect(settled).toBe(false);
+          await vi.advanceTimersByTimeAsync(1);
+        }
+        const expected = {
+          success: false,
+          error: cancel ? "cancelled" : "timeout",
+        };
+        expect(await completion).toEqual(expected);
+        expect(signal?.aborted).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(remove.mock.calls).toEqual(
+          add.mock.calls.map(([name, handler]) => [name, handler]),
+        );
+        // Late settlements must not restart polling or leak rejections.
+        if (cancel) rejectPending(new Error("late response rejection"));
+        else resolvePending();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(await completion).toEqual(expected);
+      }
+    },
+  );
+  it.each(["fetch", "body"])(
+    "bounds request creation including a hung %s and sends abort",
+    async (stage) => {
+      vi.useFakeTimers();
+      for (const cancel of [false, true]) {
+        let signal: AbortSignal | undefined;
+        const fetch = vi.fn(async (_url: any, init?: RequestInit) => {
+          signal = init!.signal!;
+          return stage === "fetch"
+            ? new Promise<Response>(() => {})
+            : ({
+                ok: true,
+                status: 200,
+                text: () => new Promise<string>(() => {}),
+              } as unknown as Response);
+        });
+        configureIDKitRuntime({ fetch });
+        const controller = new AbortController();
+        const pending = create({ timeout: 250, signal: controller.signal });
+        const assertion = expect(pending).rejects.toThrow(
+          cancel ? "cancelled" : "timeout",
+        );
+        await vi.advanceTimersByTimeAsync(0);
+        if (cancel) controller.abort();
+        else await vi.advanceTimersByTimeAsync(250);
+        await assertion;
+        expect(signal?.aborted).toBe(true);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(vi.getTimerCount()).toBe(0);
+      }
+    },
+  );
+  it("defaults creation to a 30-second deadline without retrying POST", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    configureIDKitRuntime({ fetch });
+    const pending = expect(create()).rejects.toThrow("timeout");
+    await vi.advanceTimersByTimeAsync(30000);
+    await pending;
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it("does not start a cancelled request", async () => {
+    const fetch = setup(async () => json({}));
+    const controller = new AbortController();
+    controller.abort();
+    await expect(create({ signal: controller.signal })).rejects.toThrow(
+      "cancelled",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

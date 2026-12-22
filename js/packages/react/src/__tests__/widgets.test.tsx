@@ -8,21 +8,14 @@ import {
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IDKitErrorCodes } from "@worldcoin/idkit-core";
-import { IDKitInviteCodeRequestWidget } from "../widget/IDKitInviteCodeRequestWidget";
 import { IDKitRequestWidget } from "../widget/IDKitRequestWidget";
 import { IDKitSessionWidget } from "../widget/IDKitSessionWidget";
 import type {
-  IDKitInviteCodeRequestWidgetProps,
   IDKitRequestWidgetProps,
   IDKitSessionWidgetProps,
 } from "../types";
 
-const {
-  useIDKitInviteCodeRequestMock,
-  useIDKitRequestMock,
-  useIDKitSessionMock,
-} = vi.hoisted(() => ({
-  useIDKitInviteCodeRequestMock: vi.fn(),
+const { useIDKitRequestMock, useIDKitSessionMock } = vi.hoisted(() => ({
   useIDKitRequestMock: vi.fn(),
   useIDKitSessionMock: vi.fn(),
 }));
@@ -30,10 +23,6 @@ const SESSION_ID = `session_${"11".repeat(64)}` as const;
 
 vi.mock("../hooks/useIDKitRequest", () => ({
   useIDKitRequest: useIDKitRequestMock,
-}));
-
-vi.mock("../hooks/useIDKitInviteCodeRequest", () => ({
-  useIDKitInviteCodeRequest: useIDKitInviteCodeRequestMock,
 }));
 
 vi.mock("../hooks/useIDKitSession", () => ({
@@ -90,22 +79,6 @@ function createRequestProps(
     preset: { type: "OrbLegacy" },
     ...overrides,
   } as IDKitRequestWidgetProps;
-}
-
-function createInviteCodeRequestProps(
-  overrides: Partial<IDKitInviteCodeRequestWidgetProps> = {},
-): IDKitInviteCodeRequestWidgetProps {
-  return {
-    open: true,
-    onOpenChange: vi.fn(),
-    onSuccess: vi.fn(),
-    app_id: "app_test",
-    action: "test-action",
-    rp_context: baseRpContext,
-    allow_legacy_proofs: false,
-    preset: { type: "OrbLegacy" },
-    ...overrides,
-  } as IDKitInviteCodeRequestWidgetProps;
 }
 
 function createSessionProps(
@@ -695,62 +668,6 @@ describe("widgets", () => {
 
     rerender(
       <IDKitRequestWidget {...baseProps} handleVerify={handleVerifyB} />,
-    );
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(handleVerifyA).toHaveBeenCalledTimes(1);
-    expect(handleVerifyB).not.toHaveBeenCalled();
-    expect(onSuccess).not.toHaveBeenCalled();
-
-    await act(async () => {
-      resolveVerify();
-      await Promise.resolve();
-    });
-
-    await waitFor(() => {
-      expect(onSuccess).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it("invite-code widget does not re-run pending World App handleVerify when callback identity changes", async () => {
-    const flow = createFlow({
-      isInWorldApp: true,
-      isSuccess: true,
-      result: { proof: "stable" },
-    });
-    useIDKitInviteCodeRequestMock.mockReturnValue(flow);
-
-    let resolveVerify = () => {};
-    const handleVerifyA = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveVerify = resolve;
-        }),
-    );
-    const handleVerifyB = vi.fn().mockResolvedValue(undefined);
-    const onSuccess = vi.fn();
-    const onError = vi.fn();
-
-    const baseProps = createInviteCodeRequestProps({ onSuccess, onError });
-    const { rerender } = render(
-      <IDKitInviteCodeRequestWidget
-        {...baseProps}
-        handleVerify={handleVerifyA}
-      />,
-    );
-
-    await waitFor(() => {
-      expect(handleVerifyA).toHaveBeenCalledTimes(1);
-    });
-
-    rerender(
-      <IDKitInviteCodeRequestWidget
-        {...baseProps}
-        handleVerify={handleVerifyB}
-      />,
     );
 
     await act(async () => {

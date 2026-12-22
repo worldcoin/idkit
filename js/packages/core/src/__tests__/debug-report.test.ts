@@ -73,7 +73,6 @@ describe("debug reports", () => {
         require_user_presence: false,
       }),
       { preset: orbLegacy() },
-      false,
       undefined,
     );
 

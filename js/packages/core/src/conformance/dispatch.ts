@@ -1,14 +1,6 @@
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 import { hashSignal, hashToField } from "../lib/hashing";
-import {
-  encrypt,
-  decrypt,
-  encodeBase64,
-  decodeBase64,
-  deriveInviteCode,
-  parseInviteCode,
-  generateInviteCode,
-} from "../lib/crypto";
+import { encrypt, decrypt, encodeBase64, decodeBase64 } from "../lib/crypto";
 import {
   APP_ERROR_CODES,
   compileRequest,
@@ -50,10 +42,6 @@ export function classifyConformanceError(
   if (
     message.startsWith("Invalid configuration: ") ||
     [
-      "WrongLength",
-      "InvalidChar",
-      "BadCheckDigit",
-      "Invite code requires 5 random bytes",
       "Presets are not supported for session flows. Use .constraints() instead.",
       "The SelfieCheck preset is not supported by nativePayloadV1FromPreset. Use nativePayloadFromPreset instead.",
       "IdentityCheck presets are not supported for nativePayloadV1FromPreset. Use nativePayloadFromPreset with a World ID 4.0-compatible client instead.",
@@ -183,20 +171,12 @@ export function dispatch(input: Record<string, any>): unknown {
       return encodeBase64(hexToBytes(input.input_hex));
     case "base64_decode":
       return { bytes_hex: bytesToHex(decodeBase64(input.value)) };
-    case "invite_generate":
-      return generateInviteCode(hexToBytes(input.entropy_hex));
     case "poll":
       return decodeBridgePollResponse(
         responseInput(input),
         hexToBytes(input.context.key_hex),
         input.context,
       );
-    case "invite_parse":
-      return parseInviteCode(input.code);
-    case "invite_derive": {
-      const derived = deriveInviteCode(input.code);
-      return { index: derived.index, key_hex: bytesToHex(derived.key) };
-    }
     case "compile":
       return compileRequest(jsConfig(input.config), input.selection, {
         now: input.now,
@@ -223,7 +203,6 @@ export function dispatch(input: Record<string, any>): unknown {
         { payload: {}, signal_hashes: {}, legacy_signal_hash: "" },
         hexToBytes(c.key_hex),
         c.request_id,
-        c.invite_code,
       ).connectUrl();
     }
     default:

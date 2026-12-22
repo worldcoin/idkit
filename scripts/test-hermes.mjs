@@ -32,7 +32,7 @@ try {
 import { assertConformanceRejection, dispatch } from ${JSON.stringify(resolve(root, "js/packages/core/src/conformance/dispatch.ts"))};
 import corpus from ${JSON.stringify(corpus)};
 import { IDKit, configureIDKitRuntime, hashSignal, getSessionCommitment } from ${JSON.stringify(resolve(root, "js/packages/core/dist/index.js"))};
-import { IDKit as ReactIDKit, useIDKitRequest, useIDKitSession, useIDKitInviteCodeRequest, configureIDKitRuntime as configureHooksRuntime } from ${JSON.stringify(resolve(root, "js/packages/react/dist/hooks.js"))};
+import { IDKit as ReactIDKit, useIDKitRequest, useIDKitSession, configureIDKitRuntime as configureHooksRuntime } from ${JSON.stringify(resolve(root, "js/packages/react/dist/hooks.js"))};
 // The standalone Hermes VM lacks AbortController. React Native supplies it.
 // Model only that host API here; actual fetch cancellation is tested in RN.
 class TestAbortController {
@@ -72,7 +72,7 @@ async function main() {
     }
   }
   print("Hermes: " + corpus.cases.length + " live Rust cases PASS");
-  check(typeof useIDKitRequest === "function" && typeof useIDKitSession === "function" && typeof useIDKitInviteCodeRequest === "function", "hooks imports");
+  check(typeof useIDKitRequest === "function" && typeof useIDKitSession === "function", "hooks imports");
   check(configureHooksRuntime === configureIDKitRuntime, "hooks/core runtime configuration must share an instance");
   check(hashSignal("hello") === "0x001c8aff950685c2ed4bc3174f3472287b56d9517b9c948127319a09a7a36dea", "hashing facade");
   check(getSessionCommitment("session_" + "00".repeat(31) + "01" + "02".repeat(32)) === 1n, "server session facade");
@@ -92,7 +92,7 @@ async function main() {
         posts++;
         const body = JSON.parse(init.body);
         check(typeof body.iv === "string" && typeof body.payload === "string", "encrypted request envelope");
-        const response = {request_id:body.request_id ?? "hermes-request"};
+        const response = {request_id:"hermes-request"};
         return {ok:true,status:200,text:async()=>JSON.stringify(response),json:async()=>response};
       }
       return {ok:true,status:200,text:async()=>JSON.stringify({status:"initialized"}),json:async()=>({status:"initialized"})};
@@ -102,11 +102,9 @@ async function main() {
   check(request.connectorURI.startsWith("https://world.org/verify?t=wld"), "connector URI");
   check((await request.pollOnce()).type === "waiting_for_connection", "poll result");
   check(request.getDebugReport().request_payload.package_name === "idkit_js_core", "core namespace metadata");
-  const invite = await ReactIDKit.requestWithInviteCode(config).preset({type:"ProofOfHuman"});
-  check(/&c=[A-Z0-9]{6}&a=app_staging_test$/.test(invite.connectorURI), "invite connector");
-  check(typeof invite.expiresAt === "number", "invite expiry");
-  check(invite.getDebugReport().request_payload.package_name === "idkit_react", "React namespace metadata");
-  check(posts === 2, "request and invite POST count");
+  const reactRequest = await ReactIDKit.request(config).preset({type:"ProofOfHuman"});
+  check(reactRequest.getDebugReport().request_payload.package_name === "idkit_react", "React namespace metadata");
+  check(posts === 2, "core and React POST count");
   check(globalThis.crypto === undefined && globalThis.URL === undefined && globalThis.TextEncoder === undefined && globalThis.TextDecoder === undefined, "SDK must not install platform globals");
   return {ok:true, requests:posts};
 }

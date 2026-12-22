@@ -51,16 +51,12 @@ const server = createServer(async (req, res) => {
   assert.equal(req.url, "/request");
   assert.equal(req.method, "POST");
   const body = JSON.parse(text);
+  assert.deepEqual(Object.keys(body).sort(), ["iv", "payload"]);
   posts.push(body);
-  const status =
-    mode === "conflict" || (mode === "retry" && posts.length === 1)
-      ? 409
-      : mode === "http-error"
-        ? 503
-        : 200;
+  const status = mode === "conflict" ? 409 : mode === "http-error" ? 503 : 200;
   res.writeHead(status, { "content-type": "application/json" });
   if (mode === "duplicate-id") {
-    const id = JSON.stringify(body.request_id ?? "bridge-request");
+    const id = JSON.stringify("bridge-request");
     res.end(`{"request_id":${id},"request_id":${id}}`);
     return;
   }
@@ -74,12 +70,7 @@ const server = createServer(async (req, res) => {
     );
     return;
   }
-  res.end(
-    JSON.stringify({
-      request_id:
-        mode === "wrong-id" ? "wrong" : (body.request_id ?? "bridge-request"),
-    }),
-  );
+  res.end(JSON.stringify({ request_id: "bridge-request" }));
 });
 await new Promise((resolve, reject) => {
   server.once("error", reject);
@@ -200,9 +191,7 @@ async function jsCreate(input) {
       ? IDKit.createSession(cfg)
       : cfg.kind === "prove_session"
         ? IDKit.proveSession(cfg.session_id, cfg)
-        : input.invite_code
-          ? IDKit.requestWithInviteCode(cfg)
-          : IDKit.request(cfg);
+        : IDKit.request(cfg);
   return "preset" in input.selection
     ? builder.preset(input.selection.preset)
     : builder.constraints(input.selection.constraints);
@@ -238,30 +227,14 @@ const scenarios = [
     kind: "prove_session",
     selection: { constraints: { type: "proof_of_human" } },
   },
-  {
-    name: "invite",
-    invite_code: true,
-    selection: { preset: { type: "ProofOfHuman" } },
-  },
-  {
-    name: "invite retry",
-    invite_code: true,
-    mode: "retry",
-    selection: { preset: { type: "OrbLegacy" } },
-  },
-  ...[
-    "conflict",
-    "http-error",
-    "wrong-id",
-    "duplicate-id",
-    "invalid-id-utf8",
-  ].map((mode) => ({
-    name: mode,
-    mode,
-    invite_code: mode !== "invalid-id-utf8",
-    selection: { preset: { type: "OrbLegacy" } },
-    failure: true,
-  })),
+  ...["conflict", "http-error", "duplicate-id", "invalid-id-utf8"].map(
+    (mode) => ({
+      name: mode,
+      mode,
+      selection: { preset: { type: "OrbLegacy" } },
+      failure: true,
+    }),
+  ),
 ];
 try {
   for (const scenario of scenarios) {
@@ -277,7 +250,6 @@ try {
       },
       selection: scenario.selection,
       now,
-      invite_code: scenario.invite_code ?? false,
     };
     mode = scenario.mode ?? "success";
     posts = [];
@@ -286,25 +258,12 @@ try {
     posts = [];
     let js;
     try {
-      const cfg = input.config;
-      const builder =
-        cfg.kind === "create_session"
-          ? IDKit.createSession(cfg)
-          : cfg.kind === "prove_session"
-            ? IDKit.proveSession(cfg.session_id, cfg)
-            : input.invite_code
-              ? IDKit.requestWithInviteCode(cfg)
-              : IDKit.request(cfg);
-      const handle =
-        "preset" in scenario.selection
-          ? await builder.preset(scenario.selection.preset)
-          : await builder.constraints(scenario.selection.constraints);
+      const handle = await jsCreate(input);
       js = {
         ok: true,
         value: {
           connector_uri: handle.connectorURI,
           request_id: handle.requestId,
-          expires_at: handle.expiresAt,
           debug_report: handle.getDebugReport(),
         },
       };
@@ -322,7 +281,7 @@ try {
       nativePosts.length,
       `${scenario.name}: request attempts`,
     );
-    assert.equal(posts.length, ["retry", "conflict"].includes(mode) ? 2 : 1);
+    assert.equal(posts.length, 1);
     if (!js.ok && !native.ok) {
       assert.equal(
         js.error.constructor,
@@ -333,18 +292,14 @@ try {
         mode === "duplicate-id" || mode === "invalid-id-utf8";
       assert.equal(
         native.error.kind,
-        // Rust invite creation wraps deserialization in BridgeError; URL
-        // creation propagates the HTTP client's decoding error directly.
-        parserFailure && !input.invite_code ? "http_error" : "bridge_error",
+        parserFailure ? "http_error" : "bridge_error",
       );
       const reason =
         mode === "conflict"
-          ? /collision after retries/
+          ? /failed with status 409/
           : mode === "http-error"
             ? /failed with status 503/
-            : mode === "wrong-id"
-              ? /mismatched request_id/
-              : /unexpected_response/;
+            : /unexpected_response/;
       assert.match(js.error.message, reason);
     }
     if (js.ok && native.ok) {
@@ -357,14 +312,8 @@ try {
         const query = new URL(value.connector_uri).searchParams;
         assert.equal(query.get("i"), value.request_id);
         assert.equal(query.get("b"), bridge_url);
-        if (input.invite_code) {
-          assert.match(query.get("c"), /^[A-Z0-9]{6}$/);
-          assert.ok(Math.abs(value.expires_at - (Date.now() / 1000 + 900)) < 5);
-        }
-      }
-      if (mode === "retry") {
-        assert.notEqual(posts[0].request_id, posts[1].request_id);
-        assert.notEqual(nativePosts[0].request_id, nativePosts[1].request_id);
+        assert.equal(query.has("c"), false);
+        assert.equal(query.has("a"), false);
       }
     }
     console.log(`Native/JS HTTP transcript PASS: ${scenario.name}`);
@@ -404,8 +353,7 @@ try {
       proof,
     },
     {
-      name: "invite legacy",
-      invite_code: true,
+      name: "URL legacy",
       selection: { preset: { type: "OrbLegacy", signal: "0x01" } },
       proof: {
         verification_level: "orb",
@@ -451,7 +399,6 @@ try {
       const input = {
         op: "create_live",
         now,
-        invite_code: scenario.invite_code ?? false,
         config: {
           ...config,
           bridge_url,

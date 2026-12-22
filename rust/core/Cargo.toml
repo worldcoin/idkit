@@ -28,8 +28,6 @@ serde_json = { workspace = true }
 strum = { workspace = true }
 aes-gcm = { workspace = true, optional = true }
 getrandom = { workspace = true }
-hkdf = { workspace = true, optional = true }
-sha2 = { workspace = true, optional = true }
 tiny-keccak = { workspace = true }
 base64 = { workspace = true }
 hex = { workspace = true }
@@ -64,8 +62,8 @@ default = ["native-crypto", "bridge"]
 conformance = ["native-crypto", "bridge", "rp-signature"]
 
 # Cryptography implementations
-native-crypto = ["aes-gcm", "hkdf", "sha2"]  # AES-256-GCM + HKDF-SHA256 for native platforms
-wasm-crypto = ["aes-gcm", "hkdf", "sha2"]    # AES-256-GCM + HKDF-SHA256 for WebAssembly
+native-crypto = ["aes-gcm"]  # AES-256-GCM for native platforms
+wasm-crypto = ["aes-gcm"]    # AES-256-GCM for WebAssembly
 rp-signature = ["k256"]      # RP signature generation (ECDSA secp256k1)
 
 # Language bindings

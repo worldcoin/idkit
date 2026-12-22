@@ -172,28 +172,18 @@ jobs:
         working-directory: swift
         run: set -o pipefail; xcodebuild test -scheme IDKit -destination "platform=macOS" | xcbeautify
 
-      - name: Check Swift sample app destinations
-        id: check-destinations
+      - name: Ensure iOS Simulator runtime is installed
         run: |
-          xcodebuild -version
-
-          DESTINATIONS=$(xcodebuild -showdestinations \
-            -project swift/Examples/IDKitSampleApp/IDKitSampleApp.xcodeproj \
-            -scheme IDKitSampleApp 2>&1)
-          echo "$DESTINATIONS"
-          if echo "$DESTINATIONS" | grep -Eq 'iOS [0-9.]+ is not installed'; then
-            echo "has_destinations=false" >> "$GITHUB_OUTPUT"
-            echo "Required iOS platform is not installed — downloading it"
-          elif echo "$DESTINATIONS" | grep -q "platform:iOS Simulator"; then
-            echo "has_destinations=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_destinations=false" >> "$GITHUB_OUTPUT"
-            echo "No iOS Simulator destination is available — downloading the platform"
+          set -o pipefail
+          IOS_VERSION=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          # Xcode can list a generic simulator destination without an installed runtime.
+          if ! xcrun simctl list runtimes --json | jq -e --arg version "$IOS_VERSION" '
+            any(.runtimes[];
+              .platform == "iOS" and .isAvailable and
+              (.version == $version or (.version | startswith($version + "."))))
+          ' > /dev/null; then
+            xcodebuild -downloadPlatform iOS
           fi
-
-      - name: Download iOS platform
-        if: steps.check-destinations.outputs.has_destinations == 'false'
-        run: xcodebuild -downloadPlatform iOS
 
       - name: Build Swift sample app for iOS
         run: |

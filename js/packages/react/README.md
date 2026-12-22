@@ -187,8 +187,7 @@ export function VerifyButton({ config }: { config: IDKitRequestHookConfig }) {
 
 Pass an app-owned callback URL in `config.return_to` and configure the matching
 URL scheme or universal/app link in your app. Observe `request.result` and send
-it to your backend for verification before accepting it. The session and invite
-code hooks are available from the same entry.
+it to your backend for verification before accepting it. The session hook is available from the same entry.
 
 Hook `polling.timeout` covers creation, polling and retries together. Temporary
 network errors and HTTP 408/429/5xx retry within that deadline. Timeout, reset,

@@ -4,14 +4,12 @@ import { IDKitErrorCodes, RetryableBridgeError } from "@worldcoin/idkit-core";
 import packageJson from "../../package.json";
 import { toErrorCode } from "../hooks/common";
 import { useIDKitRequest } from "../hooks/useIDKitRequest";
-import { useIDKitInviteCodeRequest } from "../hooks/useIDKitInviteCodeRequest";
 import { useIDKitSession } from "../hooks/useIDKitSession";
 
 const {
   idKitErrorCodes,
   isInWorldAppMock,
   requestMock,
-  requestWithInviteCodeMock,
   createSessionMock,
   proveSessionMock,
   createIDKitNamespaceMock,
@@ -36,7 +34,6 @@ const {
     InvalidRpIdFormat: "invalid_rp_id_format",
   };
   const requestMock = vi.fn();
-  const requestWithInviteCodeMock = vi.fn();
   const createSessionMock = vi.fn();
   const proveSessionMock = vi.fn();
 
@@ -44,12 +41,10 @@ const {
     idKitErrorCodes,
     isInWorldAppMock: vi.fn(() => false),
     requestMock,
-    requestWithInviteCodeMock,
     createSessionMock,
     proveSessionMock,
     createIDKitNamespaceMock: vi.fn(() => ({
       request: requestMock,
-      requestWithInviteCode: requestWithInviteCodeMock,
       createSession: createSessionMock,
       proveSession: proveSessionMock,
     })),
@@ -90,7 +85,6 @@ describe("request/session hooks", () => {
   beforeEach(() => {
     isInWorldAppMock.mockReturnValue(false);
     requestMock.mockClear();
-    requestWithInviteCodeMock.mockClear();
     createSessionMock.mockClear();
     proveSessionMock.mockClear();
   });
@@ -218,38 +212,32 @@ describe("request/session hooks", () => {
     expect(result.current.result).toEqual({ proof: "ok" });
   });
 
-  it.each([
-    ["request", requestMock, useIDKitRequest],
-    ["invite", requestWithInviteCodeMock, useIDKitInviteCodeRequest],
-  ] as const)(
-    "%s hook forwards session creation",
-    async (_, request, useRequest) => {
-      const response = { session_id: SESSION_ID_1 };
-      request.mockReturnValue({
-        preset: vi.fn(async () =>
-          makeRequest(async () => ({ type: "confirmed", result: response })),
-        ),
-      });
-      const { result } = renderHook(() =>
-        useRequest({
-          app_id: "app_test",
-          action: "signup",
-          session_id: "create",
-          rp_context: baseRpContext,
-          allow_legacy_proofs: false,
-          preset: { type: "SelfieCheck" },
-        }),
-      );
+  it("request hook forwards session creation", async () => {
+    const response = { session_id: SESSION_ID_1 };
+    requestMock.mockReturnValue({
+      preset: vi.fn(async () =>
+        makeRequest(async () => ({ type: "confirmed", result: response })),
+      ),
+    });
+    const { result } = renderHook(() =>
+      useIDKitRequest({
+        app_id: "app_test",
+        action: "signup",
+        session_id: "create",
+        rp_context: baseRpContext,
+        allow_legacy_proofs: false,
+        preset: { type: "SelfieCheck" },
+      }),
+    );
 
-      act(() => result.current.open());
-      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    act(() => result.current.open());
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-      expect(request).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "signup", session_id: "create" }),
-      );
-      expect(result.current.result).toEqual(response);
-    },
-  );
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "signup", session_id: "create" }),
+    );
+    expect(result.current.result).toEqual(response);
+  });
 
   it("session hook uses createSession when existing_session_id is absent", async () => {
     createSessionMock.mockReturnValue({
@@ -678,77 +666,62 @@ describe("request/session hooks", () => {
     expect(result.current.errorCode).toBeNull();
   });
 
-  it.each(["request", "invite"] as const)(
-    "%s ignores a stale handle that finishes creation after reset",
-    async (mode) => {
-      let resolveStale: (value: unknown) => void = () => {};
-      const stale = {
-        ...makeRequest(async () => ({
-          type: "confirmed",
-          result: { proof: "stale" },
-        })),
-        expiresAt: 1,
-        getDebugReport: () => ({ request_id: "stale" }),
-      };
-      const current = {
-        ...makeRequest(async () => ({ type: "waiting_for_connection" })),
-        expiresAt: 2,
-        getDebugReport: () => ({ request_id: "current" }),
-      };
-      const preset = vi
-        .fn()
-        .mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              resolveStale = resolve;
-            }),
-        )
-        .mockResolvedValue(current);
-      (mode === "request"
-        ? requestMock
-        : requestWithInviteCodeMock
-      ).mockReturnValue({ preset });
-      const useRequest =
-        mode === "request" ? useIDKitRequest : useIDKitInviteCodeRequest;
-      const { result, unmount } = renderHook(() =>
-        useRequest({
-          app_id: "app_test",
-          action: "test-action",
-          rp_context: baseRpContext,
-          allow_legacy_proofs: false,
-          preset: { type: "OrbLegacy" },
-        }),
-      );
+  it("request ignores a stale handle that finishes creation after reset", async () => {
+    let resolveStale: (value: unknown) => void = () => {};
+    const stale = {
+      ...makeRequest(async () => ({
+        type: "confirmed",
+        result: { proof: "stale" },
+      })),
+      getDebugReport: () => ({ request_id: "stale" }),
+    };
+    const current = {
+      ...makeRequest(async () => ({ type: "waiting_for_connection" })),
+      getDebugReport: () => ({ request_id: "current" }),
+    };
+    const preset = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStale = resolve;
+          }),
+      )
+      .mockResolvedValue(current);
+    requestMock.mockReturnValue({ preset });
+    const { result, unmount } = renderHook(() =>
+      useIDKitRequest({
+        app_id: "app_test",
+        action: "test-action",
+        rp_context: baseRpContext,
+        allow_legacy_proofs: false,
+        preset: { type: "OrbLegacy" },
+      }),
+    );
 
-      act(() => result.current.open());
-      await waitFor(() => expect(preset).toHaveBeenCalledTimes(1));
-      act(() => {
-        result.current.reset();
-        result.current.open();
-      });
-      await waitFor(() =>
-        expect(result.current.getDebugReport()).toEqual({
-          request_id: "current",
-        }),
-      );
-      await act(async () => resolveStale(stale));
-      expect(stale.pollOnce).not.toHaveBeenCalled();
+    act(() => result.current.open());
+    await waitFor(() => expect(preset).toHaveBeenCalledTimes(1));
+    act(() => {
+      result.current.reset();
+      result.current.open();
+    });
+    await waitFor(() =>
       expect(result.current.getDebugReport()).toEqual({
         request_id: "current",
-      });
-      expect(result.current.result).toBeNull();
-      unmount();
-    },
-  );
+      }),
+    );
+    await act(async () => resolveStale(stale));
+    expect(stale.pollOnce).not.toHaveBeenCalled();
+    expect(result.current.getDebugReport()).toEqual({
+      request_id: "current",
+    });
+    expect(result.current.result).toBeNull();
+    unmount();
+  });
 
-  for (const mode of ["request", "invite"] as const) {
-    const useRequest =
-      mode === "request" ? useIDKitRequest : useIDKitInviteCodeRequest;
+  describe("request hook resilience", () => {
     const configure = (preset: ReturnType<typeof vi.fn>) =>
-      (mode === "request"
-        ? requestMock
-        : requestWithInviteCodeMock
-      ).mockReturnValue({ preset });
+      requestMock.mockReturnValue({ preset });
     const config = {
       app_id: "app_test" as const,
       action: "test-action",
@@ -758,47 +731,35 @@ describe("request/session hooks", () => {
       polling: { interval: 100, timeout: 250 },
     };
 
-    it(`${mode} preserves its connector and expiry contract inside World App`, async () => {
+    it("hides the connector inside World App", async () => {
       vi.useFakeTimers();
       isInWorldAppMock.mockReturnValue(true);
       configure(
         vi.fn(async () => ({
           ...makeRequest(async () => ({ type: "waiting_for_connection" })),
-          expiresAt: 1234,
         })),
       );
-      const { result, unmount } = renderHook(() => useRequest(config));
+      const { result, unmount } = renderHook(() => useIDKitRequest(config));
       expect(result.current.connectorURI).toBeNull();
       act(() => result.current.open());
       await act(async () => vi.advanceTimersByTimeAsync(0));
       expect(result.current.isInWorldApp).toBe(true);
-      expect(result.current.connectorURI).toBe(
-        mode === "invite" ? "wc://request" : null,
-      );
-      if (mode === "invite") {
-        expect(result.current).toHaveProperty("codeExpiresAt", 1234);
-      } else {
-        expect(result.current).not.toHaveProperty("codeExpiresAt");
-      }
+      expect(result.current.connectorURI).toBeNull();
       act(() => result.current.reset());
       expect(result.current.connectorURI).toBeNull();
-      if (mode === "invite") {
-        expect(result.current).toHaveProperty("codeExpiresAt", null);
-      }
       expect(vi.getTimerCount()).toBe(0);
       unmount();
     });
 
-    it(`${mode} preserves ordinary rejected-poll error mapping without retrying`, async () => {
+    it(`preserves ordinary rejected-poll error mapping without retrying`, async () => {
       vi.useFakeTimers();
       const handle = {
         ...makeRequest(async () => {
           throw new Error("ordinary poll failure");
         }),
-        expiresAt: 1,
       };
       configure(vi.fn(async () => handle));
-      const { result, unmount } = renderHook(() => useRequest(config));
+      const { result, unmount } = renderHook(() => useIDKitRequest(config));
       act(() => result.current.open());
       await act(async () => vi.advanceTimersByTimeAsync(0));
       expect(result.current.errorCode).toBe(IDKitErrorCodes.GenericError);
@@ -807,7 +768,7 @@ describe("request/session hooks", () => {
       unmount();
     });
 
-    it(`${mode} retries transport failures and preserves awaiting-confirmation state`, async () => {
+    it(`retries transport failures and preserves awaiting-confirmation state`, async () => {
       vi.useFakeTimers();
       const pollOnce = vi
         .fn()
@@ -818,10 +779,9 @@ describe("request/session hooks", () => {
         vi.fn(async () => ({
           connectorURI: "wc://request",
           pollOnce,
-          expiresAt: 1,
         })),
       );
-      const { result, unmount } = renderHook(() => useRequest(config));
+      const { result, unmount } = renderHook(() => useIDKitRequest(config));
       act(() => result.current.open());
       await act(async () => vi.advanceTimersByTimeAsync(100));
       expect(result.current.isError).toBe(false);
@@ -833,7 +793,7 @@ describe("request/session hooks", () => {
       unmount();
     });
 
-    it(`${mode} keeps a repeated outage within the original deadline`, async () => {
+    it(`keeps a repeated outage within the original deadline`, async () => {
       vi.useFakeTimers();
       const pollOnce = vi
         .fn()
@@ -842,10 +802,9 @@ describe("request/session hooks", () => {
         vi.fn(async () => ({
           connectorURI: "wc://request",
           pollOnce,
-          expiresAt: 1,
         })),
       );
-      const { result, unmount } = renderHook(() => useRequest(config));
+      const { result, unmount } = renderHook(() => useIDKitRequest(config));
       act(() => result.current.open());
       await act(async () => vi.advanceTimersByTimeAsync(250));
       expect(result.current.errorCode).toBe(IDKitErrorCodes.Timeout);
@@ -854,7 +813,7 @@ describe("request/session hooks", () => {
       unmount();
     });
 
-    it(`${mode} times out hung creation and ignores the late handle`, async () => {
+    it(`times out hung creation and ignores the late handle`, async () => {
       vi.useFakeTimers();
       let resolveCreation!: (value: unknown) => void;
       const handle = {
@@ -862,7 +821,6 @@ describe("request/session hooks", () => {
           type: "confirmed",
           result: { proof: "late" },
         })),
-        expiresAt: 1,
       };
       const preset = vi.fn(
         () =>
@@ -871,7 +829,7 @@ describe("request/session hooks", () => {
           }),
       );
       configure(preset);
-      const { result, unmount } = renderHook(() => useRequest(config));
+      const { result, unmount } = renderHook(() => useIDKitRequest(config));
       act(() => result.current.open());
       await act(async () => vi.advanceTimersByTimeAsync(249));
       expect(result.current.isError).toBe(false);
@@ -887,7 +845,7 @@ describe("request/session hooks", () => {
       unmount();
     });
 
-    it(`${mode} bounds hung polling by the deadline established before creation`, async () => {
+    it(`bounds hung polling by the deadline established before creation`, async () => {
       vi.useFakeTimers();
       let rejectPoll!: (reason: Error) => void;
       const handle = {
@@ -897,7 +855,6 @@ describe("request/session hooks", () => {
               rejectPoll = reject;
             }),
         ),
-        expiresAt: 1,
       };
       configure(
         vi.fn(async () => {
@@ -905,7 +862,7 @@ describe("request/session hooks", () => {
           return handle;
         }),
       );
-      const { result, unmount } = renderHook(() => useRequest(config));
+      const { result, unmount } = renderHook(() => useIDKitRequest(config));
       act(() => result.current.open());
       await act(async () => vi.advanceTimersByTimeAsync(150));
       expect(handle.pollOnce).toHaveBeenCalledTimes(1);
@@ -924,7 +881,7 @@ describe("request/session hooks", () => {
     });
 
     it.each(["reset", "unmount"] as const)(
-      `${mode} cancels hung polling on %s and ignores late success`,
+      `cancels hung polling on %s and ignores late success`,
       async (cancel) => {
         vi.useFakeTimers();
         let resolvePoll!: (value: unknown) => void;
@@ -935,10 +892,9 @@ describe("request/session hooks", () => {
                 resolvePoll = resolve;
               }),
           ),
-          expiresAt: 1,
         };
         configure(vi.fn(async () => handle));
-        const { result, unmount } = renderHook(() => useRequest(config));
+        const { result, unmount } = renderHook(() => useIDKitRequest(config));
         act(() => result.current.open());
         await act(async () => vi.advanceTimersByTimeAsync(0));
         expect(handle.pollOnce).toHaveBeenCalledTimes(1);
@@ -962,5 +918,5 @@ describe("request/session hooks", () => {
         }
       },
     );
-  }
+  });
 });

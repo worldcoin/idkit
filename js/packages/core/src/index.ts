@@ -26,7 +26,6 @@ export {
   mnc,
   // Types
   type IDKitRequest,
-  type IDKitInviteCodeRequest,
   type IDKitNamespace,
   type IDKitNamespaceOptions,
   type IDKitCompletionResult,
