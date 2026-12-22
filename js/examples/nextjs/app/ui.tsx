@@ -90,6 +90,7 @@ type V4CredentialType =
   | "selfie"
   | "passport"
   | "mnc"
+  | "faux_issuer"
   | "multi"
   | "identity_check";
 type SessionCredentialType = Exclude<V4CredentialType, "identity_check">;
@@ -155,6 +156,7 @@ const V4_CREDENTIAL_TYPES: readonly V4CredentialType[] = [
   "selfie",
   "passport",
   "mnc",
+  "faux_issuer",
   "multi",
   "identity_check",
 ];
@@ -164,6 +166,7 @@ const SESSION_CREDENTIAL_TYPES: readonly SessionCredentialType[] = [
   "selfie",
   "passport",
   "mnc",
+  "faux_issuer",
   "multi",
 ];
 const PRESET_KINDS: readonly PresetKind[] = [
@@ -187,6 +190,7 @@ const V4_CREDENTIAL_TO_NAME: Record<V4CredentialType, string> = {
   selfie: "Selfie",
   passport: "Passport",
   mnc: "My Number Card",
+  faux_issuer: "Faux Issuer (128)",
   multi: "Multiple credentials",
   identity_check: "Identity Check",
 };
@@ -700,6 +704,36 @@ async function fetchRpContext(
   };
 }
 
+/** Shows a ProveKit proof as its size instead of ~385 KB of base64. */
+function jsonWithoutProvekitProofs(value: unknown): string {
+  return JSON.stringify(
+    value,
+    (key, field) =>
+      key === "provekit_proof" && typeof field === "string"
+        ? `<${field.length.toLocaleString()} characters>`
+        : field,
+    2,
+  );
+}
+
+function ProvekitStatus({ result }: { result: IDKitResult }) {
+  if (result.protocol_version !== "3.0") {
+    return null;
+  }
+  return (
+    <ul style={{ margin: "8px 0", paddingLeft: 20 }}>
+      {result.responses.map((item, index) => (
+        <li key={index}>
+          {item.identifier}:{" "}
+          {item.provekit_proof === undefined
+            ? "no ProveKit proof received"
+            : `ProveKit proof received (${Math.round(item.provekit_proof.length / 1024)} KB)`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function verifyProof(
   payload: IDKitResult,
   devPortalBaseUrl: string | undefined,
@@ -833,8 +867,16 @@ export function DemoClient(): ReactElement {
   // MNC + genesis (alone or inside a multi-credential request) uses constraints().
   // Keep this branch v4-only to avoid a legacy fallback being interpreted as
   // device-level when the request is document-scoped.
+  // The Faux Issuer has no World ID 3.0 equivalent, so a legacy proof would not test it.
+  const isFauxIssuerRequest =
+    worldIdVersion === "4.0" &&
+    (v4CredentialType === "faux_issuer" ||
+      (v4CredentialType === "multi" &&
+        multiCredentials.includes("faux_issuer")));
   const shouldAllowLegacyProofs =
-    !isMncGenesisConstraintsRequest && !shouldCreateSession;
+    !isMncGenesisConstraintsRequest &&
+    !shouldCreateSession &&
+    !isFauxIssuerRequest;
 
   const requestConstraintsOrPreset:
     | { constraints: ConstraintNode }
@@ -871,6 +913,11 @@ export function DemoClient(): ReactElement {
           signal: widgetSignal,
           genesis_issued_at_min: genesisIssuedAtMin,
         }),
+      };
+    }
+    if (v4CredentialType === "faux_issuer") {
+      return {
+        constraints: CredentialRequest("faux_issuer", { signal: widgetSignal }),
       };
     }
     if (v4CredentialType === "multi") {
@@ -1612,6 +1659,7 @@ export function DemoClient(): ReactElement {
                 <option value="selfie">Selfie</option>
                 <option value="passport">Passport</option>
                 <option value="mnc">My Number Card</option>
+                <option value="faux_issuer">Faux Issuer (128)</option>
                 <option value="multi">Multiple credentials</option>
                 {!isSessionFlow && (
                   <option value="identity_check">Identity Check</option>
@@ -2307,8 +2355,9 @@ export function DemoClient(): ReactElement {
                     : "✗ Missing"}
               </p>
             )}
+          <ProvekitStatus result={widgetIdkitResult} />
           <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
-            {JSON.stringify(widgetIdkitResult, null, 2)}
+            {jsonWithoutProvekitProofs(widgetIdkitResult)}
           </pre>
         </>
       )}

@@ -261,7 +261,13 @@ describe.skipIf(!binary)("live native Rust conformance", () => {
   });
   it("checks generated inputs with reproducible seeds and shrinking", () => {
     const leaf = fc.record({
-      type: fc.constantFrom("proof_of_human", "selfie", "passport", "mnc"),
+      type: fc.constantFrom(
+        "proof_of_human",
+        "selfie",
+        "passport",
+        "mnc",
+        "faux_issuer",
+      ),
       signal: fc.oneof(
         fc.string(),
         fc.constantFrom("0x", "0x00", "🌍", "0x123"),
