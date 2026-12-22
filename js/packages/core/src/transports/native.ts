@@ -9,10 +9,10 @@
  * and handles World App responses.
  *
  * Security notes:
- * - Origin validation is not applicable here. In the World App WebView, messages
- *   are exchanged between the mini-app and the host app via the native bridge
- *   (webkit.messageHandlers / Android.postMessage). The host app is the only
- *   entity that can inject messages, and it is trusted.
+ * - World App delivers responses by running script in the mini app's own
+ *   window (`MiniKit.trigger(...)`, or a `postMessage` to that window).
+ * - Any frame the mini app embeds can also `postMessage` to this window, so
+ *   `window` messages are accepted only from this window and its origin.
  */
 
 import type {
@@ -288,11 +288,20 @@ class NativeIDKitRequest implements IDKitRequest {
       const handler = (event: MessageEvent) => {
         const data = event.data;
         if (
-          data?.type === MINIAPP_VERIFY_ACTION ||
-          data?.command === MINIAPP_VERIFY_ACTION
+          data?.type !== MINIAPP_VERIFY_ACTION &&
+          data?.command !== MINIAPP_VERIFY_ACTION
         ) {
-          handleIncomingPayload(data.payload ?? data, "window.message");
+          return;
         }
+        if (!isFromOwnWindow(event)) {
+          if (isDebug())
+            console.warn(
+              "[IDKit] Native: ignored verify response from another window",
+              event.origin,
+            );
+          return;
+        }
+        handleIncomingPayload(data.payload ?? data, "window.message");
       };
       this.messageHandler = handler;
       window.addEventListener("message", handler);
@@ -470,6 +479,14 @@ class NativeIDKitRequest implements IDKitRequest {
       }
     }
   }
+}
+
+/**
+ * A message posted by this window's own script, which is how the host app
+ * delivers responses, rather than by an embedded frame or another window.
+ */
+function isFromOwnWindow(event: MessageEvent): boolean {
+  return event.source === window && event.origin === window.location?.origin;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
