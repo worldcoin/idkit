@@ -128,6 +128,7 @@ main().then(value=>print(${JSON.stringify(marker)}+JSON.stringify(value)), error
     treeshake: true,
     silent: true,
     esbuildOptions(options) {
+      options.conditions = ["react-native"];
       options.metafile = true;
       options.supported = { ...options.supported, "async-await": false };
     },
@@ -150,8 +151,14 @@ main().then(value=>print(${JSON.stringify(marker)}+JSON.stringify(value)), error
     "server portable export must be selected",
   );
   assert(
+    inputs.some((path) => path.endsWith("core/dist/url.cjs")),
+    "React Native must select the portable URL parser",
+  );
+  assert(
     !inputs.some((path) =>
-      /server\/dist\/node\.|core\/dist\/node\.|react-dom|qrcode/.test(path),
+      /server\/dist\/node\.|core\/dist\/(?:node|browser-client)\.|react-dom|qrcode/.test(
+        path,
+      ),
     ),
     "portable hooks must not load Node or web widget modules",
   );

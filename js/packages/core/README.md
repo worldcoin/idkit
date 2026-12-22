@@ -42,12 +42,22 @@ The random provider must fill and return the supplied `Uint8Array` using secure
 entropy. The SDK fails if no secure provider is available. This configuration
 applies to client requests; generate RP signatures on your backend.
 
-Cryptographic primitives use `@noble/ciphers` and `@noble/hashes`; encodings use
-`@scure/base` and `@stablelib/utf8`. A bundled `whatwg-url` parser preserves URL
-behavior across hosts, including hosts with incomplete URL or UTF-8 globals.
-`@worldcoin/idkit-server` provides the signing helpers. These are JavaScript
-dependencies; the portable entry does not import Node built-ins. See the
+Cryptographic primitives use `@noble/ciphers` and `@noble/hashes`. Encodings use
+`@scure/base` and a portable UTF-8 codec. Browser bundlers select the SDK's
+`browser` export condition. That build, the standalone widget, and the
+script-tag build use the browser's native `URL`. The Node.js, React Native,
+Expo, and portable entries share a bundled WHATWG parser.
+`@worldcoin/idkit-server` provides the signing helpers. See the
 [development commands](../../../README.md#javascript-development) for compatibility checks.
+
+### Custom bridge URLs
+
+Set `bridge_url` to use your own relay. Production bridge URLs require HTTPS
+on the default port and an origin without a path, query, or fragment. Local
+development bridges such as `localhost`, `*.local`, IPv4 loopback and private
+addresses, and IPv6 loopback can also use HTTP or a non-default port with
+an `app_staging_` ID. The SDK resolves requests and polling against the bridge
+origin.
 
 ## Script Tag / CDN
 
