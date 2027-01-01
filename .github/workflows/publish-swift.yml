@@ -167,7 +167,7 @@ jobs:
         run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
@@ -189,7 +189,7 @@ jobs:
       - name: Create draft release in idkit-swift
         id: release
         # zizmor: ignore[superfluous-actions] -- Reuses drafts and replaces assets after failed releases.
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4 https://github.com/softprops/action-gh-release/releases/tag/v3.0.4
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6 https://github.com/softprops/action-gh-release/releases/tag/v3.0.6
         with:
           repository: worldcoin/idkit-swift
           name: ${{ needs.prepare.outputs.version }}
