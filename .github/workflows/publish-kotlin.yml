@@ -148,7 +148,7 @@ jobs:
         run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
@@ -234,7 +234,7 @@ jobs:
         run: echo "toolchain=$(yq '.toolchain.channel' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 2026-11-15 https://github.com/dtolnay/rust-toolchain/commit/df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: ${{ steps.rust-version.outputs.toolchain }}
 
@@ -330,7 +330,7 @@ jobs:
         run: rm -rf kotlin/.gradle kotlin/bindings/build kotlin/bindings/.gradle
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1 https://github.com/gradle/actions/releases/tag/v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0 https://github.com/gradle/actions/releases/tag/v6.5.0
         with:
           gradle-version: "8.9"
           cache-disabled: true
